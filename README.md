@@ -50,7 +50,10 @@ keeps every assumption explicit so results can be reproduced and challenged.
   (runs under Icarus Verilog / Verilator); **`hdl/adpll_rnm_noisy.sv`** adds
   per-cycle DCO/reference jitter; **`hdl/adpll_va.va`** is the Verilog-AMS
   equivalent for commercial AMS simulators.
-- **`docs/`** — model notes with findings, validation, and caveats.
+- **`docs/`** — model notes with findings, validation, and caveats
+  (`tdc-model-notes.md`, `dco-model-notes.md`, `loop-model-notes.md`).
+- **`tests/test_models.py`** — offline regression tests pinning the
+  headline numbers quoted here and in `docs/`.
 - **`figures/`** — selected plots from the sweep analyses.
 
 ## Headline results (model assumptions — not silicon)
@@ -85,6 +88,7 @@ python3 src/dco_model.py           # DCO presets, jitter vs bandwidth
 python3 src/loop_model.py          # PI design table, gain scheduling
 python3 src/sweep_tdc.py --out tdc_sweep.jsonl --scale 0.1   # quick sweep
 python3 src/sweep_dco.py --out dco_sweep.jsonl --deadline-s 60
+python3 -m unittest discover -s tests -v   # headline-number regression tests
 ```
 
 HDL real-number model (Icarus Verilog):
@@ -98,8 +102,9 @@ iverilog -g2012 -o /tmp/adpll_rnm.vvp hdl/adpll_rnm.sv && vvp /tmp/adpll_rnm.vvp
 - [x] Architecture survey and modeling plan
 - [x] TDC model: quantization PSD, INL/DNL, spur tones, Monte Carlo
 - [x] DCO model: phase-noise spectrum, KDCO nonlinearity, quantization noise
-- [ ] Digital loop filter: z-domain design, stability, bandwidth optimization
-- [ ] Noise transfer: per-source transfer functions, output spectrum, jitter
+- [x] Digital loop filter: z-domain design, stability, gain scheduling
+- [x] Noise transfer: per-source transfer functions and jitter integration
+      (output spectrum plot still to come)
 - [ ] DSM and fractional spurs: noise shaping, spur prediction
 - [ ] Lock / transient time-domain simulation
 - [ ] Interactive visualization (parameter panel, spectrum/lock/spur plots)
