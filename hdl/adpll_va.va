@@ -1,0 +1,39 @@
+// ADPLL Verilog-AMS equivalent model (behavioral)
+// Spec (Day1 defaults): fref=40MHz, fout=3.6GHz (N=90), TDC 1ps, DCO step 10kHz
+// NOTE: requires a Verilog-AMS simulator (Spectre/Xcelium/Questa AMS).
+// Local open-source equivalent that actually runs here: adpll_rnm.sv
+`include "disciplines.vams"
+`include "constants.vams"
+
+module adpll_va(ref_clk, out_clk);
+  input ref_clk; output out_clk;
+  electrical ref_clk, out_clk;
+  parameter real fref = 40e6;
+  parameter real ftgt = 3.6e9;
+  parameter real n_div = 90.0;
+  parameter real tdc_lsb = 1e-12;       // 1 ps
+  parameter real kdco = 10e3;           // Hz/code
+  parameter real f0 = 3.59e9;
+  parameter real kp = 3.2;
+  parameter real ki = 0.35;
+
+  real fb_phase, integ, code, fout, phase_err;
+  integer tdc_code;
+
+  analog begin
+    @(cross(V(ref_clk) - 0.5, +1)) begin
+      phase_err = (n_div * $abstime * fref - fb_phase) / ftgt;
+      while (phase_err > 0.5/fref) phase_err = phase_err - 1.0/fref;
+      while (phase_err < -0.5/fref) phase_err = phase_err + 1.0/fref;
+      tdc_code = $rtoi(phase_err / tdc_lsb +
+                 (phase_err >= 0 ? 0.5 : -0.5));
+      integ = integ + ki * tdc_code;
+      code = kp * tdc_code + integ;
+      if (code < 0.0) code = 0.0;
+      if (code > 20000.0) code = 20000.0;
+      fout = f0 + kdco * $rtoi(code + 0.5);
+    end
+    fb_phase = idtmod(fout, 0.0, 1.0);
+    V(out_clk) <+ 0.5 + 0.5 * sin(`M_TWO_PI * fb_phase);
+  end
+endmodule
