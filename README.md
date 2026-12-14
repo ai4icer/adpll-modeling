@@ -1,5 +1,7 @@
 # adpll-modeling
 
+[中文版](README.zh-CN.md)
+
 Behavioral modeling of an all-digital fractional-N PLL (ADPLL):
 **TDC + digital PI loop filter + DCO**, with the non-idealities that usually
 only exist inside proprietary EDA flows — TDC quantization/INL, DCO
