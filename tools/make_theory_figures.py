@@ -3,7 +3,9 @@
 
 Optional dependency: matplotlib (the core models in src/ remain pure
 standard library).  Every curve is computed from src/tdc_model.py,
-src/dco_model.py and src/loop_model.py, except Fig. 12/13 data tables
+src/dco_model.py, src/loop_model.py and src/noise_model.py
+(Fig. 15/16 include reference noise and supersede the no-reference
+Fig. 10/14), except Fig. 12/13 data tables
 transcribed from the counterexample sweep summarized in
 docs/theory/06-nonlinear-limit-cycle-and-failure-boundaries.md
 (fixed-seed behavioral simulation, not silicon).
@@ -26,6 +28,7 @@ os.makedirs(OUT, exist_ok=True)
 
 import dco_model as dm          # noqa: E402
 import loop_model as lm         # noqa: E402
+import noise_model as nm        # noqa: E402
 import tdc_model as tm          # noqa: E402
 
 F_REF, F0, DT = 40e6, 3.6e9, 1.0  # Hz, Hz, ps
@@ -377,12 +380,64 @@ def fig14_output_spectrum():
     save(fig, "fig14_output_spectrum.png")
 
 
+# ------------------------------------------------- Fig. 15 (with reference)
+def fig15_output_spectrum_ref():
+    """Output spectrum including reference noise (supersedes Fig. 14,
+    which is the no-reference comparison case).  fc = 600 kHz fixed
+    LC recommendation, good reference tier by default."""
+    fs = logspace(2, math.log10(2e7), 500)
+    base = nm.NoiseConfig(fc=600e3, ref="good")
+    rows = nm.spectrum(base, fs)
+    fig, ax = plt.subplots(figsize=(5.6, 3.6))
+    for key, i, lab in (("ref_db", 1, "reference (good tier)"),
+                        ("tdc_db", 2, "TDC 1 ps"),
+                        ("dco_db", 3, "DCO LC preset"),
+                        ("quant_db", 0, "frequency quantization (unshaped)")):
+        ax.semilogx(fs, [r[key] for r in rows], color=GRAY[i],
+                    ls=STYLE[i], lw=1.3, label=lab)
+    ax.semilogx(fs, [r["total_db"] for r in rows], "k", lw=2.0,
+                label="total (good ref)")
+    for tier, ls in (("premium", "--"), ("cheap", ":"), ("none", "-.")):
+        r2 = nm.spectrum(nm.NoiseConfig(fc=600e3, ref=tier), fs)
+        ax.semilogx(fs, [r["total_db"] for r in r2], color="0.45",
+                    ls=ls, lw=1.2, label=f"total, {tier} ref")
+    ax.set_xlabel("offset frequency (Hz)")
+    ax.set_ylabel(r"output $\mathcal{L}(f)$ (dBc/Hz)")
+    ax.set_ylim(-165, -75)
+    ax.legend(fontsize=7, loc="lower left", ncol=2)
+    save(fig, "fig15_output_spectrum_ref.png")
+
+
+# ------------------------------------------------- Fig. 16 (with reference)
+def fig16_jitter_vs_fc_ref():
+    """Total jitter vs design fc per reference tier (supersedes
+    Fig. 10, the no-reference case).  100 Hz-20 MHz integration."""
+    fcs = logspace(math.log10(30e3), math.log10(2e6), 60)
+    fig, ax = plt.subplots(figsize=(5.6, 3.6))
+    for tier, i in (("none", 3), ("premium", 2), ("good", 0),
+                    ("cheap", 1)):
+        vals = [nm.jitter(nm.NoiseConfig(fc=fc, ref=tier),
+                          n_grid=900, bands=False)["total_fs"]
+                for fc in fcs]
+        ax.semilogx([fc / 1e3 for fc in fcs], vals, color=GRAY[i],
+                    ls=STYLE[i], lw=1.8 if tier == "good" else 1.3,
+                    label=f"ref = {tier}")
+    ax.axvline(600, color="0.6", lw=0.9)
+    ax.text(615, 640, "fixed LC\n600 kHz", fontsize=7.5, color="0.3")
+    ax.set_xlabel(r"design crossover $f_c$ (kHz)")
+    ax.set_ylabel("total rms jitter, 100 Hz-20 MHz (fs)")
+    ax.set_ylim(80, 700)
+    ax.legend(fontsize=8, loc="upper left")
+    save(fig, "fig16_jitter_vs_fc_ref.png")
+
+
 if __name__ == "__main__":
     for fn in (fig01_architecture, fig02_phase_domain, fig03_tdc_transfer_inl,
                fig04_floor_vs_dt, fig05_gain_collapse, fig06_dco_spectra,
                fig07_kdco_vs_f0, fig08_bode, fig09_noise_transfer,
                fig10_jitter_vs_fc, fig11_spur_vs_alpha,
                fig12_residual_vs_alpha, fig13_stability_boundary,
-               fig14_output_spectrum):
+               fig14_output_spectrum, fig15_output_spectrum_ref,
+               fig16_jitter_vs_fc_ref):
         fn()
     print("done:", len(os.listdir(OUT)), "figures in", OUT)
