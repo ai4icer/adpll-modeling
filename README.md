@@ -76,6 +76,11 @@ keeps every assumption explicit so results can be reproduced and challenged.
 - **`src/noise_model.py`** — noise-transfer model with reference-noise
   tiers (premium/good/cheap): per-source output spectra and jitter
   integration through the real transfer functions.
+- **`src/dsm_model.py`** — delta-sigma fractional divider model:
+  first-order and MASH 1-1-1 sequences, in-band shaped-noise
+  suppression, and fractional-tone prediction, including the
+  near-integer-alpha spur that lands inside the loop bandwidth
+  (`docs/dsm-model-notes.md`).
 - **`tests/test_models.py`** — offline regression tests pinning the
   headline numbers quoted here and in `docs/`.
 - **`figures/`** — selected plots from the sweep analyses.
@@ -100,6 +105,12 @@ keeps every assumption explicit so results can be reproduced and challenged.
   (78 fs @771 kHz) are comparison cases only, not design specs.
   Recommended fixed LC loop bandwidth ≈ 600 kHz. Always quote jitter
   with its integration band and reference tier.
+- DSM fractional division: MASH 1-1-1 in-band shaped-noise gain is
+  **−70.0 dB at 600 kHz loop bandwidth** (order-1: −25.3 dB; relative
+  to unshaped white quantization noise, excl. loop transfer).
+  Near-integer alpha = 0.01 puts a first-order fractional tone in-band
+  at 400 kHz, −34.2 dB per divider LSB (sequence domain); MASH
+  suppresses the in-band peak by ~33 dB more.
 - KDCO cubic law makes the DCO step vary 9× over 2.4–5 GHz; loop gain
   scheduling (∝ (3.6 GHz/f₀)² in time-error units) keeps bandwidth aligned
   (≈773 kHz at all three band points in the current design).
@@ -121,6 +132,7 @@ python3 examples/quickstart.py     # headline TDC / DCO / loop numbers
 python3 src/tdc_model.py           # TDC floor table + INL self-check
 python3 src/dco_model.py           # DCO presets, jitter vs bandwidth
 python3 src/loop_model.py          # PI design table, gain scheduling
+python3 src/dsm_model.py           # DSM shaping + fractional tones
 python3 src/sweep_tdc.py --out tdc_sweep.jsonl --scale 0.1   # quick sweep
 python3 src/sweep_dco.py --out dco_sweep.jsonl --deadline-s 60
 python3 -m unittest discover -s tests -v   # headline-number regression tests
@@ -140,7 +152,8 @@ iverilog -g2012 -o /tmp/adpll_rnm.vvp hdl/adpll_rnm.sv && vvp /tmp/adpll_rnm.vvp
 - [x] Digital loop filter: z-domain design, stability, gain scheduling
 - [x] Noise transfer: per-source transfer functions and jitter integration
 - [x] Theory notes: six IEEE-style documents with 16 figures (`docs/theory/`) plus 10-page PDF preprint (`paper/`)
-- [ ] DSM and fractional spurs: noise shaping, spur prediction
+- [x] DSM and fractional spurs: noise shaping, spur prediction
+  (sequence domain; DTC cancellation not yet modeled)
 - [ ] Lock / transient time-domain simulation
 - [ ] Interactive visualization (parameter panel, spectrum/lock/spur plots)
 - [ ] Integration check against published ADPLL benchmarks
