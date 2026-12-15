@@ -19,6 +19,8 @@ from tdc_model import tdc_phase_noise_dbc_hz, tdc_jitter_contrib_fs
 from dco_model import LC_PRESET, RING_PRESET, pn_db, optimal_bw
 from loop_model import (design_pi, jitter_real_tf, metrics, plant_gain_ps,
                         step_at)
+from dsm_model import (dsm_sequence, inband_shaped_noise_db, peak_tone,
+                       shaping_gain_db, tone_offset_hz)
 
 F_REF = 40e6
 F_OUT = 3.6e9
@@ -79,6 +81,49 @@ class TestLoop(unittest.TestCase):
         self.assertAlmostEqual(j["dco_fs"], 63.1, delta=1.0)
         self.assertAlmostEqual(j["quant_fs"], 42.4, delta=1.0)
         self.assertAlmostEqual(j["total_fs"], 111.0, delta=1.5)
+
+
+class TestDsm(unittest.TestCase):
+    def test_sequence_mean_and_range(self):
+        for alpha in (0.0, 0.01, 0.25, 0.5, 0.99):
+            for order, lo, hi in ((1, 0, 1), (3, -3, 4)):
+                seq = dsm_sequence(alpha, 100_000, order=order)
+                self.assertAlmostEqual(sum(seq) / len(seq), alpha,
+                                       delta=2e-4)
+                self.assertGreaterEqual(min(seq), lo)
+                self.assertLessEqual(max(seq), hi)
+
+    def test_invalid_inputs_rejected(self):
+        for bad in ((-0.1, 10, 1), (1.0, 10, 1), (0.5, 0, 1),
+                    (0.5, 10, 2)):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                dsm_sequence(*bad[:2], order=bad[2])
+
+    def test_inband_shaping_suppression(self):
+        # Headline table in docs/dsm-model-notes.md (600 kHz loop BW).
+        self.assertAlmostEqual(inband_shaped_noise_db(1, 600e3),
+                               -25.3, delta=0.2)
+        self.assertAlmostEqual(inband_shaped_noise_db(3, 600e3),
+                               -70.0, delta=0.2)
+        # Wider bandwidth admits shaped noise; Nyquist pile-up is
+        # +6.02 dB per order.
+        self.assertGreater(inband_shaped_noise_db(3, 1e6),
+                           inband_shaped_noise_db(3, 100e3))
+        self.assertAlmostEqual(shaping_gain_db(3, F_REF / 2),
+                               18.06, delta=0.01)
+
+    def test_near_integer_tone(self):
+        self.assertAlmostEqual(tone_offset_hz(0.01), 400e3, delta=1.0)
+        self.assertAlmostEqual(tone_offset_hz(0.99), 400e3, delta=1.0)
+        self.assertEqual(tone_offset_hz(0.0), 0.0)
+        off1, lvl1 = peak_tone(dsm_sequence(0.01, 8192, order=1),
+                               f_max_hz=1e6)
+        off3, lvl3 = peak_tone(dsm_sequence(0.01, 8192, order=3),
+                               f_max_hz=1e6)
+        self.assertAlmostEqual(off1 / 1e3, 400, delta=10)
+        self.assertAlmostEqual(lvl1, -34.2, delta=1.0)
+        # MASH suppresses the in-band peak by roughly another 33 dB.
+        self.assertLess(lvl3, lvl1 - 25)
 
 
 if __name__ == "__main__":
