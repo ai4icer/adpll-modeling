@@ -1,5 +1,7 @@
 # adpll-modeling
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25221871.svg)](https://doi.org/10.5281/zenodo.25221871)
+
 [中文版](README.zh-CN.md)
 
 Behavioral modeling of an all-digital fractional-N PLL (ADPLL):

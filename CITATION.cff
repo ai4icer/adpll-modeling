@@ -24,5 +24,6 @@ keywords:
   - behavioral modeling
 license: MIT
 repository-code: "https://github.com/ai4icer/adpll-modeling"
+doi: "10.5281/zenodo.25221871"
 version: "0.2.0"
 date-released: "2026-12-15"
