@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software or the accompanying theory notes, please cite it as below."
+title: "adpll-modeling: Behavioral Modeling of a Fractional-N All-Digital PLL"
+type: software
+authors:
+  - family-names: "ai4icer"
+    alias: "ai4icer"
+abstract: >-
+  Open-source phase-domain behavioral model of a fractional-N all-digital
+  phase-locked loop (ADPLL): TDC, digital PI loop filter, and DCO, from a
+  40 MHz reference over 2.4-5 GHz. Pure-Python models, Monte Carlo sweeps,
+  SystemVerilog/Verilog-AMS equivalents, IEEE Transactions-style theory
+  notes, and a 10-page preprint-style paper. All results are
+  behavioral-model simulations under stated assumptions, not silicon
+  measurements.
+keywords:
+  - ADPLL
+  - all-digital PLL
+  - fractional-N
+  - phase noise
+  - jitter
+  - TDC
+  - DCO
+  - behavioral modeling
+license: MIT
+repository-code: "https://github.com/ai4icer/adpll-modeling"
+version: "0.2.0"
+date-released: "2026-12-15"
