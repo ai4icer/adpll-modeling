@@ -98,6 +98,7 @@
 
 = Introduction
 <introduction>
+Prior art and foundations are reviewed in [1], [2], [12]–[15].
 The all-digital phase-locked loop replaces the charge pump, analog loop
 filter, and voltage-controlled oscillator of the classical PLL with a
 time-to-digital converter (TDC), a digital loop filter, and a digitally
@@ -173,6 +174,7 @@ says so and gives the corrected number.
   ) <tab:baseline>
 = Architecture and Phase-Domain Model
 <sec:arch>
+The phase-domain formulation follows Staszewski and Balsara [2] and Perrott et al. [10], [16].
 Fig.~@fig:arch shows the loop. The TDC measures the time error
 $e \[ n \]$ between the reference edge and the resampled DCO phase, in
 picoseconds; the digital loop filter (DLF) converts $e \[ n \]$ to a DCO
@@ -232,6 +234,7 @@ checks explicitly at three band points.
 
 = TDC Quantization, INL, and Dead Zone
 <sec:tdc>
+Quantization-noise modeling follows Bennett [5]; bang-bang/TDC dead-zone analysis follows Tasca et al. [17] and Vo and Ho [18].
 == Quantization Floor
 <quantization-floor>
 An ideal TDC with step $Delta t$ quantizes the time error with variance
@@ -303,6 +306,7 @@ therefore treats steady-state small-signal jitter with the linear model
 
 = DCO Phase Noise and $K_(upright(D C O))$ Nonlinearity
 <sec:dco>
+Oscillator noise models follow Leeson [3], Hajimiri and Lee [4], and Razavi [6], [19].
 == Three-Segment Spectrum
 <three-segment-spectrum>
 Oscillator phase noise is modeled in the Leeson tradition [3],
@@ -371,6 +375,7 @@ at 5~GHz); its larger value is breaking the dead-zone limit cycle.
 
 = Digital Loop Filter Design and Gain Scheduling
 <sec:loop>
+Loop design background: Gardner [7], Best [8], and Gao et al. [20].
 == Design Equations
 <design-equations>
 Place the PI zero at $f_z = f_c \/ 4$ (zero ratio $z_r = 4$). With
@@ -419,6 +424,7 @@ Section~@sec:nonlinear.
 
 = Noise Transfer and Jitter
 <sec:noise>
+Noise-transfer and FoM conventions follow Gao et al. [20] and Hajimiri and Lee [4].
 == Transfer Functions
 <transfer-functions>
 Linearizing (@eq:openloop) about lock, reference, TDC, and feedback-path
@@ -609,6 +615,7 @@ under different spreads.
 
 = Fractional Spurs and Delta--Sigma Shaping
 <sec:spur>
+Delta-sigma shaping follows Norsworthy et al. [9] and Perrott et al. [16]; DTC spur suppression follows Markulic et al. [11] and Ye et al. [21].
 Fractional operation makes the TDC input a deterministic sawtooth: the
 feedback phase slips by $alpha$ cycles per reference period, so the
 quantizer error is periodic with fundamental offset
@@ -653,6 +660,7 @@ $beta$ times the full sawtooth amplitude.
 
 = Nonlinear Dynamics and Failure Boundaries
 <sec:nonlinear>
+Nonlinear/bang-bang dynamics background: Tasca et al. [17], Dartizio et al. [22], and Vo and Ho [18].
 The linear model predicts jitter at a design point; it does not predict
 whether the loop stays there. We therefore ran a counterexample
 search---roughly 230 operating points sweeping bandwidth, TDC step,
@@ -837,4 +845,22 @@ license.
 #par(hanging-indent: 1.2em)[[10] M.~H. Perrott, T.~L. Tewksbury, and C.~G. Sodini, "A 27-mW CMOS fractional-$N$ synthesizer using digital compensation for $2.5$-Mb/s GFSK modulation," #emph[IEEE J. Solid-State Circuits], 1997.]
 
 #par(hanging-indent: 1.2em)[[11] N.~Markulic #emph[et al.], fractional-$N$ digital PLL with DTC-based fractional-spur suppression, #emph[IEEE J. Solid-State Circuits], 2016.]
+#par(hanging-indent: 1.2em)[[12] X. Gao, E. A. M. Klumperink, M. Bohsali, and B. Nauta, "A low noise sub-sampling PLL in which divider noise is eliminated and PD/CP noise is not multiplied by N²," #emph[IEEE J. Solid-State Circuits], 2009.]
+#par(hanging-indent: 1.2em)[[13] D.-S. Kim and D.-K. Jeong, "A 1.35GHz all-digital fractional-N PLL with adaptive loop gain controller and fractional divider," #emph[IEEE A-SSCC], 2009.]
+#par(hanging-indent: 1.2em)[[14] S. Gallucci #emph[et al.], "A Low-Noise Digital PLL With an Adaptive Common-Mode Resonance Tuning Technique for Voltage-Biased Oscillators," #emph[IEEE J. Solid-State Circuits], 2025.]
+#par(hanging-indent: 1.2em)[[15] ai4icer, "Phase-Locked Loop Survey dataset (1,196 PLL designs, 2003–2026)," 2026, github.com/ai4icer/phase-locked-loop-survey.]
+#par(hanging-indent: 1.2em)[[16] M. H. Perrott, M. D. Trott, and C. G. Sodini, "A modeling approach for Σ-Δ fractional-N frequency synthesizers allowing straightforward noise analysis," #emph[IEEE J. Solid-State Circuits], 2002.]
+#par(hanging-indent: 1.2em)[[17] D. Tasca #emph[et al.], "A 2.9–4.0-GHz fractional-N digital PLL with bang-bang phase detector and 560 fs rms jitter at 4.5 mW power," #emph[IEEE J. Solid-State Circuits], 2011.]
+#par(hanging-indent: 1.2em)[[18] Vo and Ho, bang-bang phase-detector linear model, 2026, doi:10.31130/ud-jst.2026.24(11A).425E.]
+#par(hanging-indent: 1.2em)[[19] B. Razavi, "A study of injection locking and pulling in oscillators," #emph[IEEE J. Solid-State Circuits], 2004.]
+#par(hanging-indent: 1.2em)[[20] X. Gao, E. A. M. Klumperink, P. F. J. Geraedts, and B. Nauta, "Jitter analysis and a benchmarking figure-of-merit for phase-locked loops," #emph[IEEE Trans. Circuits Syst. II], 2009.]
+#par(hanging-indent: 1.2em)[[21] Z. Ye #emph[et al.], "A Sub-50-fsrms Jitter Fractional-N CPPLL Based on a Dual-DTC-Assisted Time-Amplifying Phase-Frequency Detector," #emph[IEEE J. Solid-State Circuits], 2024.]
+#par(hanging-indent: 1.2em)[[22] S. M. Dartizio #emph[et al.], "A 12.9-to-15.1-GHz Digital PLL Based on a Bang-Bang Phase Detector With Adaptively Optimized Noise Shaping," #emph[IEEE J. Solid-State Circuits], 2022.]
+#par(hanging-indent: 1.2em)[[23] F. M. Gardner, "Charge-pump phase-lock loops," #emph[IEEE Trans. Commun.], 1980.]
+#par(hanging-indent: 1.2em)[[24] A. A. Abidi, "Phase noise and jitter in CMOS ring oscillators," #emph[IEEE J. Solid-State Circuits], 2006.]
+#par(hanging-indent: 1.2em)[[25] P. Andreani #emph[et al.], "A study of phase noise in Colpitts and LC-tank CMOS oscillators," #emph[IEEE J. Solid-State Circuits], 2005.]
+#par(hanging-indent: 1.2em)[[26] E. Hegazi, H. Sjöland, and A. A. Abidi, "A filtering technique to lower LC oscillator phase noise," #emph[IEEE J. Solid-State Circuits], 2001.]
+#par(hanging-indent: 1.2em)[[27] R. Adler, "A study of locking phenomena in oscillators," #emph[Proc. IRE], 1946.]
+#par(hanging-indent: 1.2em)[[28] ai4icer, "adpll-modeling: behavioral ADPLL models and data," 2026, github.com/ai4icer/adpll-modeling, doi:10.5281/zenodo.25221871.]
+
 
