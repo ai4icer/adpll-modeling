@@ -1,0 +1,972 @@
+% adpll-theory-ieee.tex
+% PREPRINT in IEEE Transactions style. This is an independent
+% open-source technical manuscript; it has NOT been published by IEEE
+% and has not undergone peer review.
+% Build: tectonic adpll-theory-ieee.tex   (or pdflatex, twice)
+% Figures are read from ../figures/theory/.
+\documentclass[10pt,journal]{IEEEtran}
+
+\usepackage{amsmath,amssymb}
+\interdisplaylinepenalty=2500
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Behavioral Modeling of a Fractional-N All-Digital PLL:
+    Phase-Domain Theory, Noise Transfer, and Nonlinear Failure
+    Boundaries (Preprint)},
+  pdfauthor={ai4icer},
+  pdfsubject={Open-source technical preprint, IEEE Transactions style},
+  pdfkeywords={ADPLL, fractional-N, phase noise, jitter, TDC, DCO,
+    behavioral modeling, preprint}}
+
+\newcommand{\Lpn}{\mathcal{L}}
+\newcommand{\fref}{f_{\mathrm{ref}}}
+\newcommand{\fzero}{f_0}
+\newcommand{\fc}{f_c}
+\newcommand{\dt}{\Delta t}
+\newcommand{\KDCO}{K_{\mathrm{DCO}}}
+
+\markboth{PREPRINT --- Open-Source Technical Manuscript
+  (IEEE Transactions Style, Not Peer Reviewed)}%
+  {ai4icer: Behavioral Modeling of a Fractional-$N$ ADPLL --- PREPRINT}
+
+\begin{document}
+
+\title{Behavioral Modeling of a Fractional-$N$ All-Digital PLL:
+Phase-Domain Theory, Noise Transfer, and
+Nonlinear Failure Boundaries}
+
+\author{ai4icer%
+\thanks{PREPRINT. This manuscript is an independent open-source
+technical work written in IEEE Transactions style. It has not been
+published by IEEE and has not undergone peer review. The author is
+identified by the GitHub handle \texttt{ai4icer}; the models, data,
+and figure scripts are available in the open-source project
+\texttt{adpll-modeling} at
+\url{https://github.com/ai4icer/adpll-modeling}. All results are
+behavioral-model simulations under the assumptions stated herein,
+not silicon measurements.}}
+
+\maketitle
+
+\begin{abstract}
+This paper presents an open-source, phase-domain behavioral model of
+a fractional-$N$ all-digital phase-locked loop (ADPLL)---time-to-digital
+converter (TDC), digital proportional--integral loop filter, and
+digitally controlled oscillator (DCO)---operating from a 40~MHz
+reference over a 2.4--5~GHz output range (3.6~GHz default, $N=90$).
+Linear $z$-domain noise-transfer analysis is combined with
+time-domain nonlinear simulation so that both the jitter budget and
+the failure boundaries of the same design point are quantified.
+With a 1~ps TDC (in-band floor $-119.73$~dBc/Hz) and an LC DCO preset
+of $-124$~dBc/Hz at 1~MHz offset (an assumption calibrated to public
+typical values), the reference source---not the TDC---is the largest
+jitter contributor. Integrating from 100~Hz to 20~MHz, total rms
+jitter is 134~fs at an optimal loop bandwidth of 663~kHz for a
+premium reference tier, 208~fs at 556~kHz for a good reference tier
+(components: reference 174~fs, DCO 78~fs, TDC 68~fs, unshaped
+frequency quantization 50~fs), and 630~fs at 357~kHz for a cheap
+reference tier; the earlier no-reference result of 111~fs at
+777~kHz is retained only as an idealized comparison case. A fixed
+loop bandwidth near 600~kHz is recommended for the LC preset.
+Nonlinear simulation further gives a $-48.9$~dBc detector-equivalent
+fractional spur, a 0.30--0.32~ps rms dead-zone limit cycle, a delay
+margin of nine additional reference samples, standalone $\KDCO$
+$\times 8$ gain stability, $\pm3$~MHz capture, and a 0.88~ps residual
+at fractional word $\alpha=0.001$. Every number is a model result
+conditioned on stated assumptions, and jitter figures are always
+quoted with their integration band and reference tier.
+\end{abstract}
+
+\begin{IEEEkeywords}
+All-digital phase-locked loop (ADPLL), behavioral modeling,
+fractional-$N$ synthesis, phase noise, jitter, time-to-digital
+converter, digitally controlled oscillator, limit cycle.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{T}{he} all-digital phase-locked loop replaces the
+charge pump, analog loop filter, and voltage-controlled oscillator
+of the classical PLL with a time-to-digital converter (TDC), a
+digital loop filter, and a digitally controlled oscillator (DCO)
+\cite{staszewski2005,staszewski2006}. The architecture is attractive
+in scaled CMOS because the loop dynamics become programmable
+numbers in registers, the design ports across processes, and
+fractional-$N$ operation is obtained by dithering the division
+ratio rather than by analog phase interpolation. The same
+digitization, however, moves the dominant nonidealities into places
+where classical analog intuition misleads: TDC quantization and
+integral nonlinearity (INL) set an in-band phase-noise floor and a
+deterministic fractional spur; the DCO contributes a Leeson-shaped
+spectrum \cite{leeson1966,hajimiri1998} plus frequency-quantization
+noise; and the discrete-time loop, sampled at the reference rate,
+has delay and coefficient-quantization effects with no analog
+counterpart.
+
+Published ADPLL know-how is split between papers, which give
+equations and silicon results but rarely runnable models, and
+proprietary EDA flows, which give models that cannot be inspected.
+This manuscript documents the middle ground built in the
+\texttt{adpll-modeling} open-source project: small, readable,
+pure-Python behavioral models of each block, validated against
+closed-form theory, Monte Carlo sweeps, and time-domain simulation,
+with every assumption stated next to the number it produces. The
+contribution is not a new circuit; it is a reproducible analysis
+chain whose failure modes are mapped as carefully as its nominal
+operating point.
+
+Three results organize the paper. First, the phase-domain model
+(Sections~II--V) is exact enough to design the loop in the
+$z$-domain and to schedule its gain across a 2.4--5~GHz band.
+Second, once reference phase noise is included at realistic tiers,
+it---not the TDC---dominates the jitter budget, and the optimal
+loop bandwidth moves down by roughly 200~kHz relative to the
+commonly quoted no-reference optimum (Section~VI). Reporting a
+jitter number without its integration band and reference tier is,
+in this design space, a category error: the same loop measures
+134, 208, or 630~fs depending only on which crystal is assumed.
+Third, the linear model is silent about the effects that actually
+break lock---TDC dead-zone limit cycles, near-integer fractional
+words, excess delay, and gain error---so Section~VIII maps those
+boundaries by direct time-domain counterexample search.
+
+Table~\ref{tab:baseline} fixes the baseline. Two honesty rules
+apply throughout. (i)~Presets (DCO spectrum, reference tiers) are
+assumptions calibrated to publicly reported typical values, not
+measurements of a specific device; sensitivity to them is reported
+wherever it matters. (ii)~Where a simplified approximation is known
+to be optimistic---brick-wall noise bandwidth, no-reference
+jitter---the paper says so and gives the corrected number.
+
+\begin{table}[!t]
+\caption{Behavioral-Model Baseline and Assumptions}
+\label{tab:baseline}
+\centering
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Parameter & Value (assumption unless noted) \\
+\midrule
+Architecture & Fractional-$N$ ADPLL: TDC + digital PI filter + DCO \\
+Reference $\fref$ & 40~MHz \\
+Output $\fzero$ & 2.4--5~GHz, default 3.6~GHz ($N=90$) \\
+TDC resolution $\dt$ & $\approx$1~ps (swept 0.5--10~ps) \\
+DCO fine step & $\approx$10~kHz at 3.6~GHz, cubic law in $\fzero$ \\
+LC DCO preset & $\Lpn(1\,\mathrm{MHz})=-124$~dBc/Hz, $1/f^3$ corner
+  300~kHz, floor $-160$~dBc/Hz \\
+Loop & Type-II PI, zero at $\fc/4$, delay $d=1$ sample \\
+Jitter band & 100~Hz--20~MHz ($\fref/2$) unless stated \\
+Reference tiers & premium / good (default) / cheap templates,
+  Section~\ref{sec:noise} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Architecture and Phase-Domain Model}
+\label{sec:arch}
+
+Fig.~\ref{fig:arch} shows the loop. The TDC measures the time error
+$e[n]$ between the reference edge and the resampled DCO phase, in
+picoseconds; the digital loop filter (DLF) converts $e[n]$ to a DCO
+frequency code; fractional division $N=N_{\mathrm{int}}+\alpha$ is
+realized by accumulating $\alpha$ and advancing the feedback phase
+accordingly (variable-phase feedback in the sense of
+\cite{staszewski2006}). Working in time-error units rather than
+phase units is a deliberate choice: the TDC output, the dead zone,
+and the limit cycle are all naturally expressed in picoseconds,
+and the conversion to phase is a single factor $2\pi\fzero$ applied
+at the output.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{../figures/theory/fig01_architecture.png}
+\caption{All-digital fractional-$N$ PLL studied here. The TDC
+reports time error $e[n]$ in picoseconds; the digital PI filter
+drives the DCO; fractional division is obtained by variable-phase
+feedback with $N=N_{\mathrm{int}}+\alpha$.}
+\label{fig:arch}
+\end{figure*}
+
+Linearizing about lock, one DCO code step of size $\Delta f$
+applied for one reference period advances the output timing by
+$\Delta f/\fref$ cycles, i.e.\ by
+\begin{equation}
+g \;=\; \frac{\Delta f}{\fref\,\fzero}\times10^{12}
+\quad \mathrm{ps/code/sample}
+\label{eq:plantgain}
+\end{equation}
+at the detector. At the baseline ($\Delta f=10$~kHz,
+$\fzero=3.6$~GHz), $g=0.0694$~ps/code/sample. With the PI filter
+\begin{equation}
+C(z)=K_p+\frac{K_i}{1-z^{-1}},
+\label{eq:pi}
+\end{equation}
+the open loop, including $d$ samples of pipeline delay, is
+\begin{equation}
+L(z)=C(z)\,\frac{g}{1-z^{-1}}\,z^{-d}.
+\label{eq:openloop}
+\end{equation}
+The two integrators (one in $C(z)$, one the DCO phase accumulation)
+make the loop type-II: static phase error to a frequency step is
+zero, and the DCO-noise transfer function rolls off as $f^2$ toward
+the carrier (Section~\ref{sec:noise}). Equations
+(\ref{eq:plantgain})--(\ref{eq:openloop}) are the entire linear
+plant; everything else in this paper is either a noise source
+injected into it or a nonlinearity that invalidates it.
+
+Because $\Delta f$ itself follows a cubic law in $\fzero$
+(Section~\ref{sec:dco}), $g\propto\fzero^{2}$ in time-error units:
+across 2.4--5~GHz the plant gain changes by a factor
+$(5/2.4)^2=4.34$. A fixed-coefficient DLF would therefore let the
+crossover wander by more than an octave; Section~\ref{sec:loop}
+schedules $K_p,K_i\propto(3.6~\mathrm{GHz}/\fzero)^2$ to hold it
+fixed. This $f_0^2$ law, not the $9\times$ variation of the raw
+frequency step, is the correct scheduling exponent in time-error
+units---a distinction that is easy to get wrong and that the model
+checks explicitly at three band points.
+
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig02_phase_domain.png}
+\caption{Phase-domain signal flow corresponding to
+(\ref{eq:openloop}): detector, PI filter, DCO integrator, and
+pipeline delay $z^{-d}$, with noise injection points used in
+Section~\ref{sec:noise}.}
+\label{fig:phasedomain}
+\end{figure}
+
+\section{TDC Quantization, INL, and Dead Zone}
+\label{sec:tdc}
+
+\subsection{Quantization Floor}
+An ideal TDC with step $\dt$ quantizes the time error with variance
+$\dt^{2}/12$, white over the Nyquist band $\fref/2$ under the usual
+busy-signal assumption \cite{bennett1948}. Referred to output phase
+noise through the low-pass transfer function of
+Section~\ref{sec:noise}, the in-band single-sideband floor is
+\begin{equation}
+\Lpn_{\mathrm{TDC}}
+=\frac{(2\pi\fzero)^{2}\,\dt^{2}}{12}\cdot\frac{2}{\fref}
+\quad\Longrightarrow\quad
+\Lpn_{\mathrm{TDC}}\big|_{\mathrm{dBc/Hz}}
+=10\log_{10}\!\left[\frac{(2\pi\fzero\dt)^{2}}{6\fref}\right].
+\label{eq:tdcfloor}
+\end{equation}
+At $\fzero=3.6$~GHz, $\dt=1$~ps, $\fref=40$~MHz,
+(\ref{eq:tdcfloor}) gives $-119.72$~dBc/Hz; Monte Carlo simulation
+of the quantizer gives $-119.73$~dBc/Hz, closing the loop between
+theory and model to 0.01~dB. The floor scales as
+$\fzero^{2}\dt^{2}/\fref$: halving $\dt$ buys 6~dB, doubling
+$\fref$ buys 3~dB, and---because the same $\fzero^{2}$ appears in
+the phase-to-time conversion---the TDC \emph{time} jitter is
+carrier-invariant, a fact used in Section~\ref{sec:noise}.
+
+\subsection{Integral Nonlinearity}
+Real TDCs (delay-line, Vernier, gated-ring, or SAR-assisted
+\cite{staszewski2006,razavi1996}) have code-dependent thresholds.
+Writing the INL profile as $\mathrm{INL}(x)$ in LSB units, the
+quantization-error variance generalizes to
+\begin{equation}
+\sigma_{e}^{2}=\dt^{2}\left(\tfrac{1}{12}+
+\mathrm{Var}\big[\mathrm{INL}\big]\right),
+\label{eq:inlvar}
+\end{equation}
+so the floor rises by the INL \emph{variance}, not its peak: a
+smooth bow profile and a random-DNL accumulation with the same peak
+INL produce measurably different floors, with shape mattering more
+than peak. Fig.~\ref{fig:tdc} shows representative transfer curves.
+The model implements bow, cubic, and sine INL profiles plus
+random-DNL accumulation, gain error, and offset, so that
+(\ref{eq:inlvar}) can be checked profile by profile rather than
+trusted.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig03_tdc_transfer_inl.png}
+\caption{TDC transfer characteristic and INL profiles. The in-band
+floor follows the INL variance, Eq.~(\ref{eq:inlvar}), so profile
+shape matters more than peak INL.}
+\label{fig:tdc}
+\end{figure}
+
+\subsection{Dead Zone and Gain Collapse}
+The white-noise model above fails precisely where the loop spends
+its life: locked, with residual error $\sigma\lesssim\dt$. A
+quantizer driven by Gaussian noise of rms $\sigma$ (in LSB) has
+describing-function gain
+\begin{equation}
+K_{\mathrm{DF}}(\sigma)=\frac{2}{\sigma\sqrt{2\pi}}
+\sum_{k=0}^{\infty}
+\exp\!\left[-\frac{(k+\tfrac{1}{2})^{2}}{2\sigma^{2}}\right]
+\;\xrightarrow[\sigma\to0]{}\;0,
+\label{eq:dfgain}
+\end{equation}
+evaluated numerically in the model; the scan reproduces
+$K_{\mathrm{DF}}=0.18,0.82,0.99$ at $\sigma=0.20,0.35,0.50$~LSB and
+$0.73$ at the locked residual $\sigma=0.318$~LSB
+(Fig.~\ref{fig:collapse}). Below $\sigma\approx0.5$~LSB the
+effective detector gain collapses, the loop enters a bang-bang /
+dead-zone regime, and frequency-domain white-noise predictions
+become invalid---in early exploration the simulated in-band spectrum
+sat $\approx$5~dB above the TDC floor for exactly this reason. The
+paper therefore treats steady-state small-signal jitter with the
+linear model (Section~\ref{sec:noise}) and the dead zone separately
+as a limit cycle (Section~\ref{sec:nonlinear}), and never
+root-sum-squares the two blindly.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig05_gain_collapse.png}
+\caption{TDC effective (describing-function) gain versus locked
+residual $\sigma$. Below $\sigma\approx0.5$~LSB the gain collapses
+and the loop operates at the bang-bang edge.}
+\label{fig:collapse}
+\end{figure}
+
+\section{DCO Phase Noise and $\KDCO$ Nonlinearity}
+\label{sec:dco}
+
+\subsection{Three-Segment Spectrum}
+Oscillator phase noise is modeled in the Leeson tradition
+\cite{leeson1966}, with the impulse-sensitivity viewpoint of
+\cite{hajimiri1998} explaining the $1/f^3$ region as upconverted
+device flicker noise. The model uses the standard three-segment
+form, anchored at 1~MHz:
+\begin{align}
+\Lpn_{\mathrm{DCO}}(f)&=
+A\left(\frac{1}{f^{2}}+\frac{f_{\mathrm{corner}}}{f^{3}}\right)
++\Lpn_{\mathrm{floor}},\nonumber\\
+A&=\frac{10^{\Lpn(1\mathrm{MHz})/10}\,(10^{6})^{2}}
+{1+f_{\mathrm{corner}}/10^{6}} .
+\label{eq:leeson}
+\end{align}
+Two presets are provided. The LC preset
+($-124$~dBc/Hz at 1~MHz, corner 300~kHz, floor $-160$~dBc/Hz) is
+the design baseline; a ring preset ($\approx$20~dB worse) is kept
+as a stress case. Both are assumptions calibrated to publicly
+reported typical values, and Section~\ref{sec:noise} reports how
+the conclusions move when the 1~MHz anchor moves by $\pm3$~dB
+(total jitter 200--220~fs around the 208~fs default)---the anchor,
+not the corner or the floor, is the DCO parameter that matters.
+Time-domain synthesis of (\ref{eq:leeson}) reproduces the analytic
+spectrum to within 0.25~dB, and $\Lpn_{\mathrm{DCO}}$ is scaled as
+$\fzero^{2}$ with carrier (Leeson), which together with the TDC and
+reference scalings makes ref/TDC/DCO \emph{time} jitter
+carrier-invariant (Section~\ref{sec:noise}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig06_dco_spectra.png}
+\caption{DCO phase-noise presets, Eq.~(\ref{eq:leeson}): LC
+(baseline, $-124$~dBc/Hz at 1~MHz) and ring (stress case). Presets
+are assumptions, not device measurements.}
+\label{fig:dco}
+\end{figure}
+
+\subsection{Tuning Curve and the Cubic Law}
+A capacitor-bank DCO tunes as $f\propto1/\sqrt{C}$; with uniform
+unit capacitors the frequency step of the fine bank follows
+\begin{equation}
+\Delta f(\fzero)=\Delta f_{\mathrm{ref}}
+\left(\frac{\fzero}{3.6~\mathrm{GHz}}\right)^{3},
+\label{eq:cubic}
+\end{equation}
+so the step varies $9\times$ over 2.4--5~GHz
+(Fig.~\ref{fig:kdco}). Combined with (\ref{eq:plantgain}) this is
+the origin of the $g\propto\fzero^{2}$ plant law. The model also
+includes a $\KDCO$ bow (gain variation across the fine-tuning
+range) and the inverse tuning curve needed for frequency
+preloading. The practical consequence is at the band edge: at
+5~GHz the unshaped frequency-quantization jitter component grows
+to 86~fs and becomes the second-largest source, strengthening the
+case for delta--sigma shaping or a finer sub-band there
+(Section~\ref{sec:spur}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig07_kdco_vs_f0.png}
+\caption{DCO fine step and plant gain versus carrier. The cubic
+step law, Eq.~(\ref{eq:cubic}), makes the step vary $9\times$ and
+the time-error plant gain $4.34\times$ over 2.4--5~GHz.}
+\label{fig:kdco}
+\end{figure}
+
+\subsection{Frequency-Quantization Noise}
+The DCO code is an integer; the fractional part of the demanded
+frequency is truncated (unshaped case) with variance
+$\Delta f^{2}/12$, white over $\fref/2$. As phase noise at offset
+$f$ this is
+\begin{equation}
+\Lpn_{\mathrm{quant}}(f)=
+\frac{\Delta f^{2}/12}{\fref/2}\cdot\frac{1}{2f^{2}},
+\label{eq:quant}
+\end{equation}
+shaped by the high-pass transfer function in
+Section~\ref{sec:noise}. At the baseline it contributes 50~fs at
+the good-tier optimum---not negligible, and the explicit target of
+delta--sigma modulation (DSM) in Section~\ref{sec:spur}. Shaping
+it entirely out of band would improve total jitter by only
+$\approx$6~fs at 3.6~GHz in the good reference tier (more at
+5~GHz); its larger value is breaking the dead-zone limit cycle.
+
+\section{Digital Loop Filter Design and Gain Scheduling}
+\label{sec:loop}
+
+\subsection{Design Equations}
+Place the PI zero at $f_z=\fc/4$ (zero ratio $z_r=4$). With
+$1-z^{-1}\approx j2\pi f/\fref$ near the zero,
+\begin{equation}
+\frac{K_i}{K_p}=\frac{2\pi f_z}{\fref}
+=\frac{\pi\fc}{2\fref}\equiv r,
+\label{eq:kiratio}
+\end{equation}
+(the exact matched-zero form $r=e^{2\pi f_z/\fref}-1$ differs by
+$\approx$1.6\% at $\fc=800$~kHz; the model uses (\ref{eq:kiratio})
+and then removes the magnitude error exactly). Solving
+$|L(\fc)|=1$ on the unit circle,
+\begin{align}
+K_p&=\frac{\left|1-e^{-j\Omega_c}\right|}
+{g\left|1+r\big/\left(1-e^{-j\Omega_c}\right)\right|},
+\nonumber\\
+K_i&=rK_p,\qquad \Omega_c=\frac{2\pi\fc}{\fref}.
+\label{eq:kpkisol}
+\end{align}
+At $\fc=800$~kHz, 3.6~GHz, $d=1$: $K_p=1.729$, $K_i=0.0543$, phase
+margin $72.6^{\circ}$, closed-loop peaking 1.33~dB
+(Fig.~\ref{fig:bode}). Six fractional bits per coefficient suffice;
+the DLF output needs $\geq$2 fractional code bits, below which
+truncation adds a second unshaped quantization term
+(Section~\ref{sec:noise}). An extra in-loop pole only consumes
+margin (jitter rises monotonically as the pole approaches $\fc$)
+and is not used.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig08_loop_bode.png}
+\caption{Open- and closed-loop response at the 800~kHz design
+point ($K_p=1.729$, $K_i=0.0543$, $d=1$): phase margin
+$72.6^{\circ}$, peaking 1.33~dB. The 800~kHz point is retained for
+loop-design illustration; the jitter-optimal fixed bandwidth with
+reference noise included is $\approx$600~kHz
+(Section~\ref{sec:noise}).}
+\label{fig:bode}
+\end{figure}
+
+\subsection{Delay, Zero Ratio, and Scheduling}
+Each additional sample of pipeline delay costs $\approx$4.4~fs of
+optimal jitter and pulls the optimal $\fc$ down $\approx$7\%
+(Section~\ref{sec:noise}); delay is a knob of the same order as TDC
+resolution and must be budgeted as such. Increasing the zero ratio
+$z_r$ from 4 to 8 improves jitter by only $\approx$2~fs while
+slowing settling markedly, so $z_r=4$ is retained. Gain scheduling
+\begin{equation}
+K_{p,i}(\fzero)=K_{p,i}(3.6~\mathrm{GHz})
+\left(\frac{3.6~\mathrm{GHz}}{\fzero}\right)^{2}
+\label{eq:schedule}
+\end{equation}
+holds the crossover aligned across the band (773~kHz at all three
+band points for the 800~kHz-class design). Residual gain error of
+$\times0.5$--$\times2$ moves total jitter by only a few
+femtoseconds near the optimum---the jitter surface is flat---but it
+moves the actual crossover, so stability statements are made
+separately in Section~\ref{sec:nonlinear}.
+
+\section{Noise Transfer and Jitter}
+\label{sec:noise}
+
+\subsection{Transfer Functions}
+Linearizing (\ref{eq:openloop}) about lock, reference, TDC, and
+feedback-path noise reach the output through the low-pass function
+and DCO-side noise through the complementary high-pass function
+\cite{gardner2005,best2007}:
+\begin{equation}
+H_{\mathrm{lp}}=\frac{L}{1+L},\qquad
+H_{\mathrm{hp}}=\frac{1}{1+L}.
+\label{eq:transfer}
+\end{equation}
+The output single-sideband phase noise (linear, per hertz) is
+\begin{align}
+\Lpn_{\mathrm{out}}(f)={}&N^{2}\Lpn_{\mathrm{ref}}(f)
+\left|H_{\mathrm{lp}}\right|^{2}
++\Lpn_{\mathrm{TDC}}\left|H_{\mathrm{lp}}\right|^{2} \nonumber\\
+&+\Lpn_{\mathrm{DCO}}(f)\left|H_{\mathrm{hp}}\right|^{2}
++\Lpn_{\mathrm{quant}}(f)\left|H_{\mathrm{hp}}\right|^{2},
+\label{eq:lout}
+\end{align}
+with sources treated as mutually uncorrelated, and rms time jitter
+\begin{equation}
+\sigma_t=\frac{\sqrt{2\int_{f_{\mathrm{lo}}}^{f_{\mathrm{hi}}}
+\Lpn_{\mathrm{out}}(f)\,df}}{2\pi\fzero}.
+\label{eq:jitter}
+\end{equation}
+Fractional-spur tones and the dead-zone limit cycle are
+\emph{not} in this PSD and must not be root-sum-squared into
+(\ref{eq:jitter}) without the correlation analysis of
+Sections~\ref{sec:spur}--\ref{sec:nonlinear}. The shapes matter:
+$|H_{\mathrm{lp}}|^{2}$ peaks $+1.32$~dB near 300~kHz and rolls
+off only first-order beyond $\fc$ (the PI proportional path), so
+the noise bandwidth is $\approx2.03\,\fc$, while
+$|H_{\mathrm{hp}}|^{2}$ is second-order high-pass in band
+($-63.7$~dB at 10~kHz, $-24.2$~dB at 100~kHz for $\fc=800$~kHz)
+and slightly exceeds 0~dB at several megahertz because of the
+discrete delay (Fig.~\ref{fig:ntf}). A brick-wall approximation
+misses all three effects and underestimates jitter by 14--43\%
+depending on reference tier; it is retired to order-of-magnitude
+use only.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig09_noise_transfer.png}
+\caption{Noise transfer functions, Eq.~(\ref{eq:transfer}):
+reference/TDC noise is low-pass shaped with 1.3~dB peaking, DCO and
+quantization noise high-pass shaped. The slow first-order rolloff
+makes the noise bandwidth $\approx2.03\,\fc$.}
+\label{fig:ntf}
+\end{figure}
+
+\subsection{Reference Tiers: The Dominant Source}
+Reference phase noise enters (\ref{eq:lout}) multiplied by $N^{2}$
+($+39.1$~dB at $N=90$), yet it is the term most often omitted from
+behavioral budgets. We model it as three log--log piecewise
+templates at the 40~MHz carrier---premium (OCXO / high-end TCXO
+class), good (good crystal/TCXO, the default), and cheap (ordinary
+XO)---calibrated to publicly reported typical values, with a
+whole-template shift knob for sensitivity studies. The tiers differ
+by 6--13~dB and are the largest uncertainty in the model, which is
+precisely why the tier is a first-class parameter rather than a
+buried constant. Two consequences follow immediately. First,
+raising $\fref$ does not by itself reduce the reference term: if
+crystal phase noise scales with carrier squared, $N^{2}\Lpn_{\mathrm{ref}}$
+is invariant, and the benefit of a higher reference appears in the
+TDC floor and DSM shaping instead. Second, the integration lower
+limit becomes a first-order choice, because reference close-in
+noise passes through $H_{\mathrm{lp}}$ unattenuated: in the good
+tier, integrating from 100~Hz gives 212~fs at $\fc=800$~kHz versus
+164~fs from 1~kHz and 155~fs from 10~kHz. Literature conventions
+(1~kHz--10~MHz, 12~kHz--20~MHz, 100~Hz--40~MHz) therefore differ
+by $>$30\% on the same hardware. This paper integrates
+100~Hz--20~MHz and states the band with every jitter figure.
+
+Fig.~\ref{fig:spectrum} shows the output spectrum at the
+recommended fixed $\fc=600$~kHz. In band, the reference dominates:
+at 100~kHz offset the good-tier total is $-112.7$~dBc/Hz, of which
+the reference contributes $-114.5$~dBc/Hz against $-119.3$~dBc/Hz
+from the TDC and $-123.3$~dBc/Hz from the DCO. Switching tiers
+moves the whole in-band spectrum ($-115.0$ premium, $-105.2$ cheap,
+$-117.6$~dBc/Hz with no reference noise at 100~kHz).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{../figures/theory/fig15_output_spectrum_ref.png}
+\caption{Output phase-noise spectrum including reference noise
+(3.6~GHz, $\fc=600$~kHz, $z_r=4$, $d=1$, 1~ps TDC, LC DCO preset).
+Component curves are for the good reference tier; total curves for
+the premium, cheap, and no-reference cases show that the reference
+tier sets the in-band spectrum. This figure supersedes the
+no-reference spectrum of the companion theory notes.}
+\label{fig:spectrum}
+\end{figure*}
+
+
+\begin{table}[!t]
+\caption{Integration-Band Sensitivity at $\fc=800$~kHz
+(Total Jitter, fs, Integrated to 20~MHz)}
+\label{tab:band}
+\centering
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+$f_{\mathrm{lo}}$ & Premium & Good & Cheap \\
+\midrule
+100~Hz (this paper) & 135 & 212 & 641 \\
+1~kHz & 131 & 164 & 354 \\
+10~kHz & 129 & 155 & 286 \\
+100~kHz & 124 & 145 & 241 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:band} quantifies the effect. The upper limit is
+comparatively benign (good tier: 194/209/212~fs integrating to
+1/5/20~MHz); the lower limit is not, and any jitter comparison that
+does not state it is meaningless at the precision claimed here.
+
+\subsection{Jitter Budget and Optimal Bandwidth}
+Table~\ref{tab:jitter} and Fig.~\ref{fig:jitterfc} give the central
+quantitative result. The worse the reference, the narrower the
+optimal loop (757$\to$663$\to$556$\to$357~kHz from none to cheap),
+because reference and TDC noise share the low-pass path and the
+reference spectrum is still above the TDC floor near the band edge.
+In the good tier the variance shares are reference $\approx$70\%,
+DCO 14\%, TDC 11\%, quantization 6\%; halving the TDC step from
+1~ps to 0.5~ps then buys only 208$\to$199~fs, whereas in the
+premium tier the same improvement buys 134$\to$115~fs. The design
+order is therefore: reference tier first, then DCO, then TDC, then
+quantization shaping. A reference improvement of 6~dB (208$\to$143~fs)
+outperforms every other knob in the model. The jitter surface is
+flat near the optimum (good tier: within 1\% for
+$\fc=446$--724~kHz), and a 100\,000-sample Monte Carlo over tier,
+preset, delay, gain error, and carrier spreads finds the
+fixed-bandwidth regret minimized near 565--634~kHz for the LC
+subset; we recommend a fixed $\fc\approx600$~kHz for LC designs,
+or tier-linked values 660/560/360~kHz (premium/good/cheap) where
+the reference is known. The ring preset wants the 2~MHz bandwidth
+ceiling in all tiers (398~fs, good tier) and is not rescued by
+bandwidth choice at this specification.
+
+Carrier dependence is weak by the invariance noted earlier: good-tier
+optima are 203~fs at 2.4~GHz, 208~fs at 3.6~GHz, and 222~fs at
+5~GHz, the difference being almost entirely the cubic-law
+quantization term (23/50/86~fs). Validation is threefold: with the
+reference switched off the model reproduces the earlier
+no-reference optimum (111.0~fs); analytic integration of the
+reference templates agrees with 20\,000-point numerical integration
+to $<1.1\times10^{-7}$ relative; and time-domain noise injection
+(41 runs $\times$ 300\,000 samples per configuration) matches the
+frequency-domain integral to $\approx$0.1\% for TDC and reference
+paths and $\approx$1\% for the DCO path, the latter being the known
+discrete-versus-continuous integrator difference near Nyquist,
+which makes the frequency-domain DCO contribution $\approx$1\%
+optimistic out of band.
+
+\begin{table*}[!t]
+\caption{RMS Jitter by Reference Tier at Each Tier's Optimal Bandwidth
+(3.6~GHz, 1~ps TDC, LC DCO Preset, 100~Hz--20~MHz Integration)}
+\label{tab:jitter}
+\centering
+\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Reference tier & $\fc^{\ast}$ (kHz) & Reference (fs) & TDC (fs) &
+DCO (fs) & Quantization, unshaped (fs) & Total (fs) \\
+\midrule
+None (idealized comparison only) & 757 & 0 & 80 & 64 & 43 & 111 \\
+Premium & 663 & 74 & 75 & 70 & 46 & 134 \\
+\textbf{Good (default)} & \textbf{556} & \textbf{174} &
+\textbf{68} & \textbf{78} & \textbf{50} & \textbf{208} \\
+Cheap & 357 & 616 & 54 & 108 & 61 & 630 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{../figures/theory/fig16_jitter_vs_fc_ref.png}
+\caption{Total rms jitter (100~Hz--20~MHz) versus design crossover
+for each reference tier (3.6~GHz, 1~ps TDC, LC DCO preset). The
+optimum moves from 757~kHz (no reference noise, idealized) to
+556~kHz (good tier) and 357~kHz (cheap tier); the vertical line
+marks the recommended fixed LC bandwidth of 600~kHz. This figure
+supersedes the no-reference jitter curve of the companion theory
+notes.}
+\label{fig:jitterfc}
+\end{figure*}
+
+
+\subsection{Robustness Across Parameter Spreads}
+The optima above are point designs. A 100\,000-sample Monte Carlo
+spreading reference tier (premium/good/cheap with probabilities
+0.25/0.5/0.25, template shift $\sigma=3$~dB), DCO preset (LC/ring
+0.8/0.2, phase-noise $\sigma=2$~dB), TDC step ($\times/\!1.3$),
+frequency step ($\times/\!1.4$), delay (1/2/3 samples), gain error,
+and carrier (2.4--5~GHz) gives a per-sample optimal jitter median
+of 257~fs (5th--95th percentile 129--873~fs); by tier the medians
+are 154/235/665~fs. Variance shares at the per-sample optimum are
+reference 61\%, DCO 16\%, TDC 10\%, quantization 3\% (medians), and
+the correlation of log-jitter with reference-template shift
+($+0.32$) exceeds every other parameter by an order of magnitude:
+the uncertainty budget, like the jitter budget, is dominated by
+the reference. For a fixed (non-adaptive) bandwidth, regret
+relative to the per-sample optimum is minimized near 565~kHz
+overall; on the LC subset, fixing $\fc$ anywhere in
+565--634~kHz costs $\approx$1\% median and 8--9\% at the 95th
+percentile, which is the basis for the 600~kHz recommendation.
+These spreads are modeling assumptions, not process data, and are
+reported so that the recommendation can be re-derived under
+different spreads.
+
+\section{Fractional Spurs and Delta--Sigma Shaping}
+\label{sec:spur}
+
+Fractional operation makes the TDC input a deterministic sawtooth:
+the feedback phase slips by $\alpha$ cycles per reference period,
+so the quantizer error is periodic with fundamental offset
+\begin{equation}
+f_{\mathrm{spur}}=\alpha\fref
+\quad(\mathrm{mod}\ \fref,\ \mathrm{folded\ to}\ [0,\fref/2]),
+\label{eq:spuroffset}
+\end{equation}
+as mapped in Fig.~\ref{fig:spur}. For an ideal 1~ps TDC the
+sawtooth peak-to-peak amplitude is $\dt$, i.e.\ a phase amplitude
+$2\pi\fzero\dt$; the resulting detector-equivalent spur level is
+\begin{align}
+\mathrm{Spur}&\approx20\log_{10}\!\left(\fzero\dt\right)
+\nonumber\\
+&=20\log_{10}\!\left(3.6\times10^{9}\times10^{-12}\right)
+\approx-48.9~\mathrm{dBc},
+\label{eq:spurlevel}
+\end{align}
+set by resolution and INL, positioned by $\alpha$, and---for
+$\alpha<0.025$---inside a 1~MHz-class loop bandwidth where the loop
+cannot filter it. Equation~(\ref{eq:spurlevel}) is a
+detector-equivalent behavioral metric: the RF output spur
+additionally depends on loop transfer at $f_{\mathrm{spur}}$, DSM
+shaping, DCO bank mismatch, and supply coupling, none of which are
+in the phase-domain model, so $-48.9$~dBc must not be quoted as a
+predicted measured spur.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig11_spur_offset_vs_alpha.png}
+\caption{Fractional-spur offset $\alpha\fref$ (folded) versus
+fractional word $\alpha$. Small $\alpha$ places the spur inside the
+loop bandwidth, where only detector linearity, DTC cancellation, or
+DSM randomization can suppress it.}
+\label{fig:spur}
+\end{figure}
+
+Delta--sigma modulation of the division ratio
+\cite{norsworthy1997,perrott1997} shapes the quantization sequence
+with noise transfer function $(1-z^{-1})^{m}$ for order $m$,
+moving both the DCO frequency-quantization noise of
+(\ref{eq:quant}) and the deterministic sawtooth energy out of band;
+a digital-to-time converter (DTC) in the feedback path can instead
+cancel the predictable sawtooth before the TDC
+\cite{markulic2016}. In this model DSM/DTC are
+\emph{predictions, not implemented blocks}: the quantified targets
+are the 50~fs unshaped quantization component at 3.6~GHz (86~fs at
+5~GHz), worth $\approx$6~fs of total jitter in the good tier if
+shaped fully out of band, and---more importantly---dithering of the
+dead-zone limit cycle of Section~\ref{sec:nonlinear}. Near-integer
+$\alpha$ remains the hard case for both techniques, because the
+sawtooth period becomes long, the spur approaches the carrier, and
+DTC gain error $\beta$ leaves a residual $\beta$ times the full
+sawtooth amplitude.
+
+\section{Nonlinear Dynamics and Failure Boundaries}
+\label{sec:nonlinear}
+
+The linear model predicts jitter at a design point; it does not
+predict whether the loop stays there. We therefore ran a
+counterexample search---roughly 230 operating points sweeping
+bandwidth, TDC step, dead-zone width, $\KDCO$ error, delay,
+fractional word, and initial frequency offset in the time-domain
+model---recording limit-cycle residual, cycle slips, false lock,
+and loss of lock. The design point is self-consistent: the
+800~kHz-class loop shows a limit-cycle residual of 0.297~ps rms
+(period $\approx$56 samples), matching the 0.322~ps obtained in
+independent noisy real-number simulation.
+
+\subsection{Dead-Zone Limit Cycle}
+With residual $\sigma\approx0.32$~LSB the describing-function gain
+is $K_{\mathrm{DF}}\approx0.73$ (Section~\ref{sec:tdc}) and the loop
+hunts around the quantizer dead zone instead of settling: a limit
+cycle of 0.30--0.32~ps rms that no amount of loop-filter redesign
+removes, because its amplitude is set by $\dt$ and the dead-zone
+width. Doubling either roughly doubles the residual ($\dt=2$~ps:
+0.54~ps; dead zone 4~ps: 2.14~ps). The cures are architectural---
+finer TDC, DSM dithering, or DTC cancellation---not parametric.
+
+\subsection{Near-Integer Fractional Word}
+The worst fractional words are those near an integer. At
+$\alpha=0.001$ the limit-cycle residual grows to 0.88~ps, three
+times the baseline, because the slow sawtooth dwells in the dead
+zone; with DTC compensation at an assumed 10\% gain error the
+residual reaches 8.26~ps, near loss of lock
+(Fig.~\ref{fig:residual}). This, not raw stability margin, is the
+binding constraint, and it is why Section~\ref{sec:spur} prioritizes
+$\alpha$-near-integer handling and DTC precision.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig12_residual_vs_alpha.png}
+\caption{Limit-cycle residual versus fractional word $\alpha$
+(behavioral time-domain sweep). Near-integer $\alpha$ is the worst
+case: 0.88~ps at $\alpha=0.001$, $\approx3\times$ the baseline.}
+\label{fig:residual}
+\end{figure}
+
+\subsection{Stability and Capture Margins}
+Against classical failure the design point is comfortable.
+Instability requires nine additional samples of loop delay
+($d=10$ gives 7.85~ps rms, $d=12$ is unstable), consistent with the
+linear phase margin crossing $\approx15^{\circ}$ at the boundary
+(Fig.~\ref{fig:stability}). $\KDCO$ error alone is tolerated to
+$\times8$; combined errors fail first ($\times4$ gain with $d=3$,
+$\times2$ with $d=6$), as linear analysis predicts. Capture from
+initial frequency offset succeeds within $\pm3$~MHz
+($3.75\times\fc$ for the 800~kHz-class loop) and fails by sustained
+cycle slipping at 5~MHz; at $\fc=200$~kHz a 1~MHz offset parks at a
+phase-ambiguity point. Harmonic false lock is outside the
+phase-domain model and is not claimed. Table~\ref{tab:failure}
+summarizes the boundary map. The lesson is asymmetric: margins
+against instability are large, while the residual is amplified
+\emph{linearly} by $\dt$, dead zone, and near-integer $\alpha$---the
+near-term risk is degraded residual, not dramatic unlock.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{../figures/theory/fig13_stability_fc_delay.png}
+\caption{Stability boundary in the $(\fc,d)$ plane: cell values are
+linear phase margin in degrees, X marks time-domain instability,
+and the box marks the design point. The instability boundary tracks
+phase margin $\approx15^{\circ}$.}
+\label{fig:stability}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Nonlinear and Spur Boundary Summary (Behavioral Model)}
+\label{tab:failure}
+\centering
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Quantity & Result \\
+\midrule
+Fractional spur & $-48.9$~dBc detector-equivalent, at
+  $\alpha\fref$ \\
+Limit cycle & 0.30--0.32~ps rms at design point \\
+$\dt$ / dead zone $\times2$ & residual $\approx\times2$
+  (0.54 / 2.14~ps) \\
+$\alpha=0.001$ & 0.88~ps residual ($\approx3\times$ baseline) \\
+Delay margin & $+9$ samples to criticality ($d=12$ unstable) \\
+$\KDCO$ error alone & stable to $\times8$ \\
+Combined error & fails first: $\times4$+$d{=}3$, $\times2$+$d{=}6$ \\
+Capture range & $\pm3$~MHz; sustained slipping at 5~MHz \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Limitations}
+\label{sec:limits}
+
+This is a behavioral model, and its numbers inherit its
+assumptions. The LC DCO preset and the three reference templates
+are calibrated to public typical values, not measured on a device;
+the reference tier alone swings total jitter from 134 to 630~fs.
+Supply pushing, substrate and supply coupling, capacitor-bank
+mismatch, TDC metastability, PVT drift, and layout parasitics are
+not modeled. The linear jitter integral excludes spur tones and
+the limit cycle by construction, is $\approx$1\% optimistic on
+out-of-band DCO noise, and assumes uncorrelated sources---an
+assumption DSM correlation will violate and must be revisited when
+DSM is implemented. DSM and DTC results are quantified targets,
+not implemented blocks. Compared with published ADPLLs (in-band
+phase noise roughly $-90$ to $-108$~dBc/Hz and 0.5--2~ps jitter for
+conventional designs; $\approx-119$ to $-120$~dBc/Hz in band for
+advanced work), the good-tier model point ($-112.7$~dBc/Hz at
+100~kHz, 208~fs over 100~Hz--20~MHz) sits on the optimistic side,
+which reflects strong assumptions (1~ps TDC, $-124$~dBc/Hz LC DCO,
+good reference) rather than demonstrated performance; the
+cheap-tier point (630~fs, $-105.2$~dBc/Hz) is closer to
+conventional reported levels. Any comparison with measured work
+must first align integration band, reference tier, and carrier.
+
+\section{Conclusion}
+A fractional-$N$ ADPLL can be modeled end to end in the phase
+domain with equations simple enough to check by hand---and the
+checking matters, because the two most common simplifications
+(brick-wall bandwidth and omitted reference noise) each flatter the
+result, by 14--43\% and by nearly a factor of two in jitter
+respectively. With reference noise included at a good-crystal tier,
+the 3.6~GHz baseline (1~ps TDC, LC DCO preset) integrates to
+208~fs rms over 100~Hz--20~MHz at a 556~kHz optimal bandwidth,
+with the reference contributing 70\% of the variance; a fixed
+600~kHz loop bandwidth is the robust LC choice across tiers.
+Nonlinear simulation shows large margins against instability and
+capture failure, but a dead-zone limit cycle and near-integer
+fractional words that amplify the residual linearly and define the
+real design frontier, to be addressed by DSM shaping and DTC
+cancellation. All models, sweeps, and figure scripts are open
+source, so every number in this manuscript can be reproduced,
+challenged, and re-derived under different assumptions.
+
+
+\appendix[Reproducibility Checklist]
+Every figure and number in this manuscript regenerates from the
+repository: block models in \texttt{src/} (pure Python standard
+library), theory figures by \texttt{tools/make\_theory\_figures.py}
+(matplotlib, optional), and this manuscript from
+\texttt{paper/adpll-theory-ieee.tex} or the identical-content
+\texttt{paper/adpll-theory-ieee.typ}. Headline numbers are pinned
+by regression tests (\texttt{tests/test\_models.py}). The two
+figures that include reference noise (Figs.~\ref{fig:spectrum}
+and \ref{fig:jitterfc}) supersede the no-reference spectrum and
+jitter curve in the companion theory notes; the underlying model
+is \texttt{src/noise\_model.py}, whose default run reproduces
+Table~\ref{tab:jitter}. Deterministic seeds are used in all Monte
+Carlo sweeps. A reader who disagrees with a preset---reference
+tier, DCO anchor, integration band---can change that one parameter
+and obtain the corresponding budget in seconds; that, more than any
+single number, is the intended contribution.
+
+\section*{Acknowledgment}
+The author thanks the open-source community whose published models,
+datasheets, and typical-value data calibrated the presets used
+here. Code and data availability: models
+(\texttt{src/tdc\_model.py}, \texttt{src/dco\_model.py},
+\texttt{src/loop\_model.py}, \texttt{src/noise\_model.py}),
+theory notes (\texttt{docs/theory/}), figures
+(\texttt{figures/theory/}, regenerated by
+\texttt{tools/make\_theory\_figures.py}), and this manuscript's
+source (\texttt{paper/adpll-theory-ieee.tex}) are available at
+\url{https://github.com/ai4icer/adpll-modeling} under the MIT
+license.
+
+\begin{thebibliography}{15}
+
+\bibitem{staszewski2005}
+R.~B. Staszewski \emph{et al.}, ``All-digital PLL and transmitter
+for mobile phones,'' \emph{IEEE J. Solid-State Circuits}, 2005.
+
+\bibitem{staszewski2006}
+R.~B. Staszewski and P.~T. Balsara, \emph{All-Digital
+Frequency Synthesizer in Deep-Submicron CMOS}. Wiley, 2006.
+
+\bibitem{leeson1966}
+D.~B. Leeson, ``A simple model of feedback oscillator noise
+spectrum,'' \emph{Proc. IEEE}, 1966.
+
+\bibitem{hajimiri1998}
+A.~Hajimiri and T.~H. Lee, ``A general theory of phase noise in
+electrical oscillators,'' \emph{IEEE J. Solid-State Circuits},
+1998.
+
+\bibitem{bennett1948}
+W.~R. Bennett, ``Spectra of quantized signals,'' \emph{Bell Syst.
+Tech. J.}, 1948.
+
+\bibitem{razavi1996}
+B.~Razavi, ``A study of phase noise in CMOS oscillators,''
+\emph{IEEE J. Solid-State Circuits}, 1996.
+
+\bibitem{gardner2005}
+F.~M. Gardner, \emph{Phaselock Techniques}, 3rd~ed. Wiley, 2005.
+
+\bibitem{best2007}
+R.~E. Best, \emph{Phase-Locked Loops: Design, Simulation, and
+Applications}, 6th~ed. McGraw-Hill, 2007.
+
+\bibitem{norsworthy1997}
+S.~R. Norsworthy, R.~Schreier, and G.~C. Temes, Eds.,
+\emph{Delta-Sigma Data Converters: Theory, Design, and
+Simulation}. IEEE Press, 1997.
+
+\bibitem{perrott1997}
+M.~H. Perrott, T.~L. Tewksbury, and C.~G. Sodini, ``A 27-mW CMOS
+fractional-$N$ synthesizer using digital compensation for
+$2.5$-Mb/s GFSK modulation,'' \emph{IEEE J. Solid-State Circuits},
+1997.
+
+\bibitem{markulic2016}
+N.~Markulic \emph{et al.}, fractional-$N$ digital PLL with DTC-based
+fractional-spur suppression, \emph{IEEE J. Solid-State Circuits},
+2016.
+
+\end{thebibliography}
+
+\end{document}
