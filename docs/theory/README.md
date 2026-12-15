@@ -4,7 +4,17 @@ Six self-contained theory notes for this repository's fractional-N
 all-digital PLL behavioral model, written in journal style (abstract,
 index terms, numbered equations, figures, tables, references) with a
 short Chinese summary at the top of each part. 中文：本目录为 ADPLL
-原理与公式分析系列，共 6 篇、14 张图，建议按顺序阅读。
+原理与公式分析系列，共 6 篇、16 张图，建议按顺序阅读。
+
+> **PDF preprint**: the series is also available as a single 10-page
+> IEEE Transactions-style two-column PDF,
+> [`paper/adpll-theory-ieee.pdf`](../../paper/adpll-theory-ieee.pdf)
+> (sources: [`adpll-theory-ieee.tex`](../../paper/adpll-theory-ieee.tex),
+> [`adpll-theory-ieee.typ`](../../paper/adpll-theory-ieee.typ);
+> preprint, not peer reviewed). The PDF uses the updated
+> reference-noise-included jitter budget (good tier 208 fs,
+> 100 Hz–20 MHz); Part 5 below predates that update and its 111 fs
+> figure is the no-reference comparison case.
 
 ## Reading order
 
@@ -14,7 +24,7 @@ short Chinese summary at the top of each part. 中文：本目录为 ADPLL
 | [02](02-tdc-quantization-inl-and-dead-zone.md) | TDC quantization, INL, dead-zone gain collapse | Fig. 3–5 | 1 ps floor $-119.72$ dBc/Hz; gain $\to0$ for $\sigma\lesssim0.5$ LSB |
 | [03](03-dco-phase-noise-and-kdco-nonlinearity.md) | DCO phase noise and $K_{\mathrm{DCO}}$ nonlinearity | Fig. 6–7 | Three-segment spectrum; step $\propto f_0^3$, 9$\times$ span |
 | [04](04-digital-loop-filter-design-and-gain-scheduling.md) | Digital loop filter design and gain scheduling | Fig. 8 | $K_p=1.729$, $K_i=0.0543$ @800 kHz; scheduling $\propto(3.6/f_0)^2$ |
-| [05](05-noise-transfer-jitter-and-fractional-spurs.md) | Noise transfer, jitter, fractional spurs | Fig. 9–11, 14 | Real-TF jitter 111 fs; spur $-48.9$ dBc at $\alpha f_{\mathrm{ref}}$ |
+| [05](05-noise-transfer-jitter-and-fractional-spurs.md) | Noise transfer, jitter, fractional spurs | Fig. 9–11, 14–16 | With reference noise: 208 fs (good tier); no-reference 111 fs; spur $-48.9$ dBc |
 | [06](06-nonlinear-limit-cycle-and-failure-boundaries.md) | Limit cycles and failure boundaries | Fig. 12–13 | Residual $\approx$0.30 ps; delay +9 samples; capture $\pm3$ MHz |
 
 Figures live in [`figures/theory/`](../../figures/theory/) and are
