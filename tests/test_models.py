@@ -19,6 +19,7 @@ from tdc_model import tdc_phase_noise_dbc_hz, tdc_jitter_contrib_fs
 from dco_model import LC_PRESET, RING_PRESET, pn_db, optimal_bw
 from loop_model import (design_pi, jitter_real_tf, metrics, plant_gain_ps,
                         step_at)
+from dsm_spur_model import beta_for_spur, shaped_quant_jitter, spur_dbc
 from dsm_model import (dsm_sequence, inband_shaped_noise_db, peak_tone,
                        shaping_gain_db, tone_offset_hz)
 
@@ -124,6 +125,21 @@ class TestDsm(unittest.TestCase):
         self.assertAlmostEqual(lvl1, -34.2, delta=1.0)
         # MASH suppresses the in-band peak by roughly another 33 dB.
         self.assertLess(lvl3, lvl1 - 25)
+
+    def test_dco_quant_dsm_first_order_optimal(self):
+        # Day 6: Nyquist pile-up through H_hp~1 makes order-1 optimal;
+        # order 0 reproduces the Day-5 unshaped component (49.6 fs).
+        q = [shaped_quant_jitter(o)["quant_fs"] for o in (0, 1, 2, 3)]
+        self.assertAlmostEqual(q[0], 49.6, delta=0.5)
+        self.assertLess(q[1], q[2]); self.assertLess(q[2], q[3])
+        self.assertAlmostEqual(q[1], 18.0, delta=1.0)
+
+    def test_dtc_beta_budget(self):
+        # In-band fractional spur: -60 dBc needs ~0.1% DTC gain accuracy.
+        self.assertAlmostEqual(beta_for_spur(-60, 0.001), 0.001, delta=0.0002)
+        off, dbc = spur_dbc(0.001, 0.01)[0]
+        self.assertAlmostEqual(off, 40e3, delta=1.0)
+        self.assertAlmostEqual(dbc, -39.8, delta=0.5)
 
 
 if __name__ == "__main__":
