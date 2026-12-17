@@ -153,7 +153,9 @@ iverilog -g2012 -o /tmp/adpll_rnm.vvp hdl/adpll_rnm.sv && vvp /tmp/adpll_rnm.vvp
 - [x] Noise transfer: per-source transfer functions and jitter integration
 - [x] Theory notes: six IEEE-style documents with 16 figures (`docs/theory/`) plus 10-page PDF preprint (`paper/`)
 - [x] DSM and fractional spurs: noise shaping, spur prediction
-  (sequence domain; DTC cancellation not yet modeled)
+  (sequence domain + DTC gain-error spur budget + dead-zone
+  residual dual reporting in `src/dsm_spur_model.py`; DCO quant
+  DSM is first-order-optimal, MASH is for the divider)
 - [ ] Lock / transient time-domain simulation
 - [ ] Interactive visualization (parameter panel, spectrum/lock/spur plots)
 - [ ] Integration check against published ADPLL benchmarks
