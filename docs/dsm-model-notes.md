@@ -65,3 +65,24 @@ length (spectral leakage); see `peak_tone` docstring.
 - No DTC cancellation, no divider-delay mismatch, no TDC dead-zone
   interaction. Those set the residual spur in a real design once the
   shaped sequence is this clean.
+
+## DTC residual, spur budget, and dual reporting (Day 6)
+
+`src/dsm_spur_model.py` separates the two DSMs. The divider DSM above
+leaves a detector sawtooth (pp = T_DCO) that a DTC cancels; gain-error
+residual beta gives an in-band fractional spur of about
+20*log10(beta*|H_lp(f_tone)|) dBc at f_tone = f_ref*min(alpha,1-alpha).
+Near-integer alpha < fc/f_ref (~0.014 at fc = 556 kHz) is the danger
+zone: beta = 1% -> -39.8 dBc at alpha = 0.001, and -60 dBc needs
+beta <= ~0.1%. MASH 1-1-1 division shapes the residual too: same
+beta = 1% gives -59.2 dBc and 165 fs dead-zone residual (vs 878 fs
+first-order). Below beta ~ 0.1% the floor is the TDC dead-zone limit
+cycle (~297 fs, -47 dBc), not the DTC.
+
+The DCO frequency-quantization DSM is different: its shaped noise
+exits through H_hp ~ 1 at high offsets, so Nyquist pile-up (4^L)
+punishes high order. Integrated 100 Hz-20 MHz (good reference tier,
+fc = 556 kHz, 3.6 GHz) the quant component is 49.6 / 18.0 / 23.8 /
+39.5 fs for order 0/1/2/3 -- first order is optimal, total linear
+jitter 208.3 -> 203.1 fs. Linear PSD jitter, dead-zone residual, and
+spur level are reported side by side and never RSS-combined.
