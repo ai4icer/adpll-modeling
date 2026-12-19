@@ -81,6 +81,19 @@ keeps every assumption explicit so results can be reproduced and challenged.
   suppression, and fractional-tone prediction, including the
   near-integer-alpha spur that lands inside the loop bandwidth
   (`docs/dsm-model-notes.md`).
+- **`src/transient_model.py`** — time-domain lock/transient model:
+  fractional-TDC wrap vs saturating (clip) capture, gear-shift
+  acquisition, settling vs pole prediction (`docs/day7-lock-transient.md`,
+  sweep in `src/sweep_transient.py`, summary in
+  `data/day7_transient_summary.json`).
+- **`src/adpll_app.py`** — Streamlit interactive panel (17 parameters,
+  5 tabs) over the same model modules; compute layer is importable
+  without Streamlit and covered by `tests/test_adpll_app.py`
+  (`docs/day8-app.md`). Local use only; no public demo.
+- **`src/sweep_day9.py` / `src/analyze_day9.py`** — integration sweep
+  (operating-point grid, robustness/lock Monte Carlo, spur map) and
+  published-anchor comparison (`docs/day9-integration.md`, summaries in
+  `data/day9_sweep_summary.json` / `data/day9_paper_anchors.json`).
 - **`tests/test_models.py`** — offline regression tests pinning the
   headline numbers quoted here and in `docs/`.
 - **`figures/`** — selected plots from the sweep analyses.
@@ -114,6 +127,19 @@ keeps every assumption explicit so results can be reproduced and challenged.
 - KDCO cubic law makes the DCO step vary 9× over 2.4–5 GHz; loop gain
   scheduling (∝ (3.6 GHz/f₀)² in time-error units) keeps bandwidth aligned
   (≈773 kHz at all three band points in the current design).
+- Lock/transient (Day 7): fractional-TDC wrap capture boundary
+  ≈4.2 MHz at fc=600 kHz (scales with fc); saturating TDC always pulls
+  in, lock time ~ df0/(fc²·clip); gear-shift fc_acq ≤1.5 MHz gives
+  ~100% lock rate in Monte Carlo. PSD jitter, spur tones, and
+  dead-zone limit cycles are reported side by side, never RSS-combined.
+- Integration (Day 9): default operating point **208 fs** rms jitter
+  (100 Hz–20 MHz, good reference, LC DCO, 1 ps TDC, fc=600 kHz) is
+  within 1.1% of the 10,980-point grid optimum; best modeled
+  **112 fs** (100 Hz–20 MHz, premium reference, 0.5 ps TDC,
+  fc≈956 kHz) — reference tier is the first lever. Lock Monte Carlo:
+  99.87% over 72,000 trials, settling 1.03 µs. Against a published
+  GRO-TDC part the white-noise model is ~2.7× optimistic (351 vs
+  940 fs, good reference): preset calibration decides, not silicon.
 
 ![Phase-noise contributions](figures/adpll_pn_contributions.png)
 
@@ -133,6 +159,8 @@ python3 src/tdc_model.py           # TDC floor table + INL self-check
 python3 src/dco_model.py           # DCO presets, jitter vs bandwidth
 python3 src/loop_model.py          # PI design table, gain scheduling
 python3 src/dsm_model.py           # DSM shaping + fractional tones
+python3 tests/test_adpll_app.py    # Day 8 app compute-layer checks
+streamlit run src/adpll_app.py     # optional UI (needs streamlit)
 python3 src/sweep_tdc.py --out tdc_sweep.jsonl --scale 0.1   # quick sweep
 python3 src/sweep_dco.py --out dco_sweep.jsonl --deadline-s 60
 python3 -m unittest discover -s tests -v   # headline-number regression tests
@@ -156,9 +184,14 @@ iverilog -g2012 -o /tmp/adpll_rnm.vvp hdl/adpll_rnm.sv && vvp /tmp/adpll_rnm.vvp
   (sequence domain + DTC gain-error spur budget + dead-zone
   residual dual reporting in `src/dsm_spur_model.py`; DCO quant
   DSM is first-order-optimal, MASH is for the divider)
-- [ ] Lock / transient time-domain simulation
-- [ ] Interactive visualization (parameter panel, spectrum/lock/spur plots)
-- [ ] Integration check against published ADPLL benchmarks
+- [x] Lock / transient time-domain simulation (Day 7)
+- [x] Interactive visualization (parameter panel, spectrum/lock/spur plots) (Day 8)
+- [x] Integration check against published ADPLL benchmarks (Day 9)
+
+Nine-day build log: Day 1 survey/plan, Day 2 TDC, Day 3 DCO,
+Day 4 loop filter, Day 5 noise transfer, Day 6 DSM/spurs,
+Day 7 lock/transient, Day 8 interactive app, Day 9 integration
+validation — all nine complete; model, not silicon.
 
 ## Assumptions and honesty notes
 

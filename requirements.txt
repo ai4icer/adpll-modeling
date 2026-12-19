@@ -1,4 +1,5 @@
 # Core models and sweeps are pure Python standard library (3.8+) — nothing to install.
 # Optional, only if you write your own plotting/analysis on top of sweep JSONL output:
-# numpy
-# matplotlib
+# numpy        (Day 7/9 sweeps)
+# matplotlib   (figures)
+# streamlit    (Day 8 interactive app only)
