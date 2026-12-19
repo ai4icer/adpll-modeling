@@ -96,6 +96,8 @@ keeps every assumption explicit so results can be reproduced and challenged.
   `data/day9_sweep_summary.json` / `data/day9_paper_anchors.json`).
 - **`tests/test_models.py`** — offline regression tests pinning the
   headline numbers quoted here and in `docs/`.
+- **`tests/test_transient_model.py`** — Day 7 lock/transient tests
+  (wrap/settle semantics, gear-shift lock, fail-fast config checks).
 - **`figures/`** — selected plots from the sweep analyses.
 
 ## Headline results (model assumptions — not silicon)
