@@ -65,6 +65,39 @@ def simulate(n=4000, f0=3.6e9, fc=600e3, zero_ratio=4.0, delay=1,
     df_err_hz[n] = f_target - f_actual = df0 - u_applied*step*gain_err.
     Lock/settle metrics are computed by lock_metrics() on the result.
     """
+    # Fail fast on configurations that would otherwise crash deep in
+    # the loop (clip without a range) or silently simulate nonsense
+    # (unknown TDC mode treated as ideal, inverted code clamp, NaN).
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise ValueError("n must be a positive integer")
+    if not isinstance(delay, int) or isinstance(delay, bool) or delay < 0:
+        raise ValueError("delay must be a non-negative integer")
+    if tdc_mode not in ("wrap", "clip", "none"):
+        raise ValueError("tdc_mode must be 'wrap', 'clip' or 'none'")
+    if tdc_mode == "wrap" and not (math.isfinite(wrap_ps) and wrap_ps > 0):
+        raise ValueError("wrap_ps must be positive and finite")
+    if tdc_mode == "clip" and not (
+            clip_ps is not None and math.isfinite(clip_ps) and clip_ps > 0):
+        raise ValueError("clip mode requires a positive finite clip_ps")
+    if tdc_lsb_ps is not None and not (
+            math.isfinite(tdc_lsb_ps) and tdc_lsb_ps > 0):
+        raise ValueError("tdc_lsb_ps must be positive/finite or None")
+    if anti_windup not in (None, "conditional", "clamp_i"):
+        raise ValueError("anti_windup must be None, 'conditional' or 'clamp_i'")
+    if u_min is not None and u_max is not None and u_min > u_max:
+        raise ValueError("u_min must not exceed u_max")
+    for name, val in (("f0", f0), ("fc", fc), ("zero_ratio", zero_ratio),
+                      ("gain_err", gain_err)):
+        if not (math.isfinite(val) and val > 0):
+            raise ValueError(f"{name} must be positive and finite")
+    if fc_acq is not None and not (math.isfinite(fc_acq) and fc_acq > 0):
+        raise ValueError("fc_acq must be positive and finite or None")
+    if switch_hold < 1:
+        raise ValueError("switch_hold must be >= 1")
+    for name, val in (("sigma_w_ps", sigma_w_ps),
+                      ("sigma_ref_ps", sigma_ref_ps)):
+        if not (math.isfinite(val) and val >= 0):
+            raise ValueError(f"{name} must be non-negative and finite")
     step = step_hz if step_hz is not None else step_at(f0)
     g_nom = plant_gain_ps(step, f0)
     g = g_nom * gain_err
@@ -182,6 +215,10 @@ def lock_metrics(res, f_ref=F_REF, df_avg_win=41):
     """
     e = res["e_ps"]
     raw = res["df_err_hz"]
+    if not e or len(e) != len(raw) or len(e) != len(res["e_meas_ps"]):
+        raise ValueError("result series must be non-empty and equal length")
+    if df_avg_win < 1:
+        raise ValueError("df_avg_win must be >= 1")
     df, acc = [], 0.0
     for i, v in enumerate(raw):
         acc += v
