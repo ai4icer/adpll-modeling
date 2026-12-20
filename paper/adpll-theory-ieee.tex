@@ -72,6 +72,12 @@ frequency quantization 50~fs), and 630~fs at 357~kHz for a cheap
 reference tier; the earlier no-reference result of 111~fs at
 777~kHz is retained only as an idealized comparison case. A fixed
 loop bandwidth near 600~kHz is recommended for the LC preset.
+Integration validation confirms the default 208~fs point (good
+tier, 600~kHz) within 1.1\% of the grid optimum; the best modeled
+configuration---premium tier with a 0.5~ps TDC at
+$\approx$956~kHz---reaches 112~fs over the same 100~Hz--20~MHz
+band, a different configuration from the 134~fs premium/1~ps
+point above.
 Nonlinear simulation further gives a $-48.9$~dBc detector-equivalent
 fractional spur, a 0.30--0.32~ps rms dead-zone limit cycle, a delay
 margin of nine additional reference samples, standalone $\KDCO$
@@ -877,6 +883,13 @@ the 3.6~GHz baseline (1~ps TDC, LC DCO preset) integrates to
 208~fs rms over 100~Hz--20~MHz at a 556~kHz optimal bandwidth,
 with the reference contributing 70\% of the variance; a fixed
 600~kHz loop bandwidth is the robust LC choice across tiers.
+The Day~9 integration sweep (10,980-point grid, 16,000-sample
+Monte Carlo, 72,000 lock trials at 99.87\% lock rate) confirms
+the default 208~fs point within 1.1\% of the grid optimum; the
+best modeled configuration, premium tier with a 0.5~ps TDC at
+$\approx$956~kHz, reaches 112~fs over 100~Hz--20~MHz---a
+higher-specification configuration, not a revision of the
+134~fs premium/1~ps point.
 Nonlinear simulation shows large margins against instability and
 capture failure, but a dead-zone limit cycle and near-integer
 fractional words that amplify the residual linearly and define the
