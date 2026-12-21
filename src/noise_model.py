@@ -60,6 +60,13 @@ def ref_pn_db(preset: str, f_off: float, shift_db: float = 0.0) -> float:
     Below the first anchor the first segment slope is extrapolated;
     above the last anchor the template is flat (floor).
     """
+    if preset not in REF_ANCHORS:
+        raise ValueError("unknown ref preset %r (choose from %s)"
+                         % (preset, ", ".join(sorted(REF_ANCHORS))))
+    if not math.isfinite(f_off) or f_off <= 0:
+        raise ValueError("offset frequency must be positive and finite")
+    if not math.isfinite(shift_db):
+        raise ValueError("shift_db must be finite")
     pts = REF_ANCHORS[preset]
     if f_off <= pts[0][0]:
         (f1, l1), (f2, l2) = pts[0], pts[1]
@@ -79,6 +86,9 @@ def ref_integral_linear(preset: str, f_lo: float, f_hi: float,
 
     Independent check of the numeric grid integral with H_lp = 1.
     """
+    if not (math.isfinite(f_lo) and math.isfinite(f_hi)) \
+            or not 0 < f_lo < f_hi:
+        raise ValueError("need finite 0 < f_lo < f_hi")
     pts = [(1.0, ref_pn_db(preset, 1.0, shift_db))] + \
           [(f, l + shift_db) for f, l in REF_ANCHORS[preset]] + \
           [(1e12, REF_ANCHORS[preset][-1][1] + shift_db)]
@@ -116,6 +126,44 @@ class NoiseConfig:
     gain_err: float = 1.0        # actual/design loop gain (calib resid)
     pole_hz: float = None        # optional extra IIR pole (Day 4: no)
     f_ref: float = F_REF
+
+    def __post_init__(self):
+        # Fail fast: several nonsense values otherwise produce plausible
+        # but wrong jitter (negative dt_ps squares away, gain_err=0
+        # silently opens the loop, delay=-1 is a non-causal advance),
+        # and unknown presets surfaced as a bare KeyError deep inside
+        # the integration grid.
+        positive = ("f0", "fc", "zero_ratio", "dt_ps", "f_ref",
+                    "gain_err", "dco_corner_scale")
+        for name in positive:
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError("%s must be positive and finite, got %r"
+                                 % (name, value))
+        for name in ("dco_pn_shift_db", "dco_floor_shift_db",
+                     "ref_shift_db", "dlf_lsb_code"):
+            value = getattr(self, name)
+            if not math.isfinite(value):
+                raise ValueError("%s must be finite, got %r"
+                                 % (name, value))
+        if self.dlf_lsb_code < 0:
+            raise ValueError("dlf_lsb_code must be >= 0")
+        if not isinstance(self.delay, int) or isinstance(self.delay, bool) \
+                or self.delay < 0:
+            raise ValueError("delay must be a non-negative integer "
+                             "(reference cycles), got %r" % (self.delay,))
+        if self.step_hz is not None and \
+                (not math.isfinite(self.step_hz) or self.step_hz <= 0):
+            raise ValueError("step_hz must be positive and finite")
+        if self.pole_hz is not None and \
+                (not math.isfinite(self.pole_hz) or self.pole_hz <= 0):
+            raise ValueError("pole_hz must be positive and finite")
+        if self.dco not in PRESETS:
+            raise ValueError("unknown dco preset %r (choose from %s)"
+                             % (self.dco, ", ".join(sorted(PRESETS))))
+        if self.ref != "none" and self.ref not in REF_ANCHORS:
+            raise ValueError("unknown ref preset %r (choose from %s, none)"
+                             % (self.ref, ", ".join(sorted(REF_ANCHORS))))
 
     def loop_coeffs(self):
         step = self.step_hz if self.step_hz is not None \
@@ -161,6 +209,11 @@ def transfer(cfg: NoiseConfig, f: float):
 
 
 def log_grid(f_lo: float, f_hi: float, n: int):
+    if not (math.isfinite(f_lo) and math.isfinite(f_hi)) \
+            or not 0 < f_lo < f_hi:
+        raise ValueError("need finite 0 < f_lo < f_hi")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise ValueError("n must be a positive integer")
     lo, hi = math.log10(f_lo), math.log10(f_hi)
     return [10.0 ** (lo + (hi - lo) * i / n) for i in range(n + 1)]
 
@@ -193,6 +246,9 @@ def jitter(cfg: NoiseConfig, f_lo: float = 100.0, f_hi: float = None,
     """
     if f_hi is None:
         f_hi = cfg.f_ref / 2.0
+    if not (math.isfinite(f_lo) and math.isfinite(f_hi)) \
+            or not 0 < f_lo < f_hi:
+        raise ValueError("jitter band needs finite 0 < f_lo < f_hi")
     kp, ki, g, step = cfg.loop_coeffs()
     freqs = log_grid(f_lo, f_hi, n_grid)
     # hoist source constants; dco_params() per point would be wasteful
@@ -262,6 +318,9 @@ def optimal_fc(cfg: NoiseConfig, fc_lo: float = 10e3,
                fc_hi: float = 2e6, n_grid: int = 900) -> tuple:
     """Golden-section optimum of total jitter over design fc."""
     from dataclasses import replace
+    if not (math.isfinite(fc_lo) and math.isfinite(fc_hi)) \
+            or not 0 < fc_lo < fc_hi:
+        raise ValueError("need finite 0 < fc_lo < fc_hi")
 
     def total(logfc):
         return jitter(replace(cfg, fc=10.0 ** logfc),
