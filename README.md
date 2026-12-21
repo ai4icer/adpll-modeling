@@ -98,6 +98,10 @@ keeps every assumption explicit so results can be reproduced and challenged.
   headline numbers quoted here and in `docs/`.
 - **`tests/test_transient_model.py`** — Day 7 lock/transient tests
   (wrap/settle semantics, gear-shift lock, fail-fast config checks).
+- **`tests/test_noise_model.py`** — Day 5 noise-model guards: nonsense
+  configurations (negative TDC resolution, zero loop gain, non-causal
+  delay, unknown presets, inverted jitter band) fail fast instead of
+  returning plausible but wrong jitter.
 - **`figures/`** — selected plots from the sweep analyses.
 
 ## Headline results (model assumptions — not silicon)
