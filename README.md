@@ -102,6 +102,10 @@ keeps every assumption explicit so results can be reproduced and challenged.
   configurations (negative TDC resolution, zero loop gain, non-causal
   delay, unknown presets, inverted jitter band) fail fast instead of
   returning plausible but wrong jitter.
+- **`tests/test_tdc_model.py`** — Day 2 TDC-model guards: negative
+  resolution/amplitude, unknown INL shapes, mismatched INL length and
+  non-power-of-two FFT lengths fail fast instead of silently returning
+  plausible numbers or crashing inside the butterfly.
 - **`figures/`** — selected plots from the sweep analyses.
 
 ## Headline results (model assumptions — not silicon)
