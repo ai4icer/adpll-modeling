@@ -106,6 +106,11 @@ keeps every assumption explicit so results can be reproduced and challenged.
   resolution/amplitude, unknown INL shapes, mismatched INL length and
   non-power-of-two FFT lengths fail fast instead of silently returning
   plausible numbers or crashing inside the butterfly.
+- **`tests/test_dco_model.py`** — Day 3 DCO-model guards: negative
+  frequency step / TDC resolution (which square away), negative
+  flicker corner, NaN offsets, empty numeric integrals and tuning
+  positions outside [-1, 1] fail fast instead of returning plausible
+  but wrong jitter or negative KDCO.
 - **`figures/`** — selected plots from the sweep analyses.
 
 ## Headline results (model assumptions — not silicon)
