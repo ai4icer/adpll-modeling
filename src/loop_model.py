@@ -25,19 +25,65 @@ import math
 F_REF = 40e6
 
 
+def _pos_finite(name, value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be positive and finite, "
+                         f"got {value!r}")
+    return value
+
+
+def _finite(name, value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return value
+
+
+def _delay(value):
+    # A negative delay is non-causal: open_loop() would silently turn
+    # it into a phase advance and simulate_loop() into zero delay,
+    # so the two views of the same loop disagreed.
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"delay must be a non-negative integer, "
+                         f"got {value!r}")
+    return value
+
+
+def _pole_hz(value):
+    # None means "no extra pole"; an explicit 0/negative used to be
+    # falsy-ignored or give an unstable IIR coefficient a > 1.
+    return None if value is None else _pos_finite("pole_hz", value)
+
+
 def plant_gain_ps(step_hz: float, f0: float, f_ref: float = F_REF) -> float:
     """Time-error drift per DCO code per ref sample, in ps."""
+    _pos_finite("step_hz", step_hz)
+    _pos_finite("f0", f0)
+    _pos_finite("f_ref", f_ref)
     return step_hz / f0 / f_ref * 1e12
 
 
 def step_at(f0: float, f_nom: float = 3.6e9, step_nom: float = 10e3) -> float:
     """Cubic-law DCO step at carrier f0 (Day 3 result)."""
+    _pos_finite("f0", f0)
+    _pos_finite("f_nom", f_nom)
+    _pos_finite("step_nom", step_nom)
     return step_nom * (f0 / f_nom) ** 3
 
 
 def open_loop(f: float, kp: float, ki: float, g: float,
               delay: int = 1, f_ref: float = F_REF,
               pole_hz: float = None) -> complex:
+    _pos_finite("f_ref", f_ref)
+    _pos_finite("f", f)
+    if f > f_ref / 2 * (1 + 1e-9):  # tolerate grid-endpoint rounding
+        raise ValueError(f"f must be <= f_ref/2 (Nyquist), got {f!r}")
+    _finite("kp", kp)
+    _finite("ki", ki)
+    _finite("g", g)
+    _delay(delay)
+    pole_hz = _pole_hz(pole_hz)
     z = cmath.exp(2j * math.pi * f / f_ref)
     d = 1 - z ** -1
     loop = (kp + ki / d) * g / d * z ** -delay
@@ -55,6 +101,15 @@ def design_pi(fc: float, g: float, zero_ratio: float = 4.0,
     exactly for |L(fc)| = 1 (delay does not affect magnitude; the
     optional extra pole's magnitude at fc is divided out).
     """
+    _pos_finite("f_ref", f_ref)
+    _pos_finite("fc", fc)
+    if fc >= f_ref / 2:
+        # Above Nyquist the discrete design equations still return
+        # numbers, but for a crossover that cannot exist sampled.
+        raise ValueError(f"fc must be < f_ref/2 (Nyquist), got {fc!r}")
+    _pos_finite("g", g)
+    _pos_finite("zero_ratio", zero_ratio)
+    pole_hz = _pole_hz(pole_hz)
     r = 2 * math.pi * (fc / zero_ratio) / f_ref
     z = cmath.exp(2j * math.pi * fc / f_ref)
     d = 1 - z ** -1
@@ -69,6 +124,16 @@ def metrics(kp: float, ki: float, g: float, delay: int = 1,
             f_ref: float = F_REF, pole_hz: float = None,
             n_grid: int = 20000) -> dict:
     """Crossover, phase/gain margin, peaking, noise bandwidth."""
+    _finite("kp", kp)
+    _finite("ki", ki)
+    _pos_finite("g", g)
+    _delay(delay)
+    _pos_finite("f_ref", f_ref)
+    pole_hz = _pole_hz(pole_hz)
+    if isinstance(n_grid, bool) or not isinstance(n_grid, int) \
+            or n_grid < 1:
+        raise ValueError(f"n_grid must be a positive integer, "
+                         f"got {n_grid!r}")
     # crossover by bisection on log f (|L| decreasing through 1 in
     # every configuration swept on Day 4; verified vs the prep grid)
     lo, hi = 3.0, math.log10(f_ref / 2)
@@ -134,6 +199,10 @@ def closed_loop_poles(kp: float, ki: float, g: float,
     Durand-Kerner iteration, pure stdlib. No extra pole (the IIR pole
     case is covered by metrics()/simulate_loop() instead).
     """
+    _finite("kp", kp)
+    _finite("ki", ki)
+    _finite("g", g)
+    _delay(delay)
     deg = delay + 2
     coeff = [0.0] * (deg + 1)  # descending powers
     # (z-1)^2 z^delay = z^(delay+2) - 2 z^(delay+1) + z^delay
@@ -166,6 +235,13 @@ def closed_loop_poles(kp: float, ki: float, g: float,
 def quantize_coeff(kp: float, ki: float, kp_frac_bits: int,
                    ki_frac_bits: int) -> tuple:
     """Round Kp/Ki to fixed-point grids 2^-bits (round-to-nearest)."""
+    _finite("kp", kp)
+    _finite("ki", ki)
+    for name, bits in (("kp_frac_bits", kp_frac_bits),
+                       ("ki_frac_bits", ki_frac_bits)):
+        if isinstance(bits, bool) or not isinstance(bits, int) or bits < 0:
+            raise ValueError(f"{name} must be a non-negative integer, "
+                             f"got {bits!r}")
     q = lambda x, b: round(x * 2 ** b) / 2 ** b
     return q(kp, kp_frac_bits), q(ki, ki_frac_bits)
 
@@ -185,6 +261,22 @@ def simulate_loop(kp: float, ki: float, g: float, delay: int = 1,
     e to tdc_lsb_ps, DCO rounding of u to dco_code_lsb (1 = integer
     codes, no DSM dither). Optional extra IIR pole on u.
     """
+    _finite("kp", kp)
+    _finite("ki", ki)
+    _finite("g", g)
+    _delay(delay)
+    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+        raise ValueError(f"n must be a non-negative integer, got {n!r}")
+    _finite("phase_step_ps", phase_step_ps)
+    _finite("drift_ps_per_sample", drift_ps_per_sample)
+    # None disables a quantizer; an explicit non-positive LSB used to
+    # be falsy-ignored (0) or sign-flip the quantized value (< 0).
+    if tdc_lsb_ps is not None:
+        _pos_finite("tdc_lsb_ps", tdc_lsb_ps)
+    if dco_code_lsb is not None:
+        _pos_finite("dco_code_lsb", dco_code_lsb)
+    pole_hz = _pole_hz(pole_hz)
+    _pos_finite("f_ref", f_ref)
     e = phase_step_ps
     integ = 0.0
     pipe = [0.0] * max(delay, 0)
@@ -214,6 +306,12 @@ def simulate_loop(kp: float, ki: float, g: float, delay: int = 1,
 def settling(series: list, f_ref: float = F_REF,
              frac: float = 0.01) -> dict:
     """Settle time to frac of initial |error|, overshoot, peak."""
+    _pos_finite("f_ref", f_ref)
+    _finite("frac", frac)
+    if not 0 < frac <= 1:
+        raise ValueError(f"frac must be in (0, 1], got {frac!r}")
+    for value in series:
+        _finite("series value", value)
     e0 = abs(series[0]) if series else 0.0
     band = frac * e0
     last_out = 0
@@ -245,8 +343,20 @@ def jitter_components(kp: float, ki: float, g: float, dco_params,
     local DCO step for the quant term (defaults to params.freq_step).
     """
     from dco_model import tdc_floor_db
+    _finite("kp", kp)
+    _finite("ki", ki)
+    _pos_finite("g", g)
+    _delay(delay)
+    _pos_finite("tdc_dt", tdc_dt)
+    pole_hz = _pole_hz(pole_hz)
+    _pos_finite("f_ref", f_ref)
+    if isinstance(n_grid, bool) or not isinstance(n_grid, int) \
+            or n_grid < 1:
+        raise ValueError(f"n_grid must be a positive integer, "
+                         f"got {n_grid!r}")
     f0 = dco_params.f0
     step = step_hz if step_hz is not None else dco_params.freq_step
+    _pos_finite("step_hz", step)
     l_tdc = 10 ** (tdc_floor_db(f0, tdc_dt, f_ref) / 10)
     s_f = (step ** 2 / 12) / (f_ref / 2)
     # dco_model.pn_linear inlined (identical algebra, hoisted powers):
