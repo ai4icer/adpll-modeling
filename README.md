@@ -111,6 +111,11 @@ keeps every assumption explicit so results can be reproduced and challenged.
   flicker corner, NaN offsets, empty numeric integrals and tuning
   positions outside [-1, 1] fail fast instead of returning plausible
   but wrong jitter or negative KDCO.
+- **`tests/test_loop_model.py`** — Day 4 loop-model guards: negative
+  DCO step/carrier, crossover above Nyquist, non-causal delay (which
+  open-loop and time-domain views used to interpret differently) and
+  non-positive quantizer LSBs fail fast instead of returning
+  plausible but wrong gains.
 - **`figures/`** — selected plots from the sweep analyses.
 
 ## Headline results (model assumptions — not silicon)
