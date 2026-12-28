@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADPLL Lab — Fractional-N ADPLL Behavioral Models</title>
+<meta name="description" content="Open fractional-N all-digital PLL (ADPLL) behavioral models in pure Python: TDC/DCO non-idealities, phase-noise and jitter budgeting, Monte Carlo, SystemVerilog/Verilog-AMS equivalents. Default operating point 208 fs rms jitter (model, not silicon).">
+<meta name="keywords" content="ADPLL,all-digital PLL,fractional-N,jitter,phase noise,TDC,DCO,behavioral model,Monte Carlo,open source">
+<link rel="canonical" href="https://ai4icer.github.io/adpll-modeling/">
+<link rel="alternate" hreflang="en" href="https://ai4icer.github.io/adpll-modeling/">
+<link rel="alternate" hreflang="zh-CN" href="https://ai4icer.github.io/adpll-modeling/zh/">
+<link rel="alternate" hreflang="x-default" href="https://ai4icer.github.io/adpll-modeling/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ADPLL Lab — Fractional-N ADPLL Behavioral Models">
+<meta property="og:description" content="Open fractional-N all-digital PLL (ADPLL) behavioral models in pure Python: TDC/DCO non-idealities, phase-noise and jitter budgeting, Monte Carlo, SystemVerilog/Verilog-AMS equivalents. Default operating point 208 fs rms jitter (model, not silicon).">
+<meta property="og:url" content="https://ai4icer.github.io/adpll-modeling/">
+
+<script>
+(function(){
+try{
+ var q=new URLSearchParams(location.search);
+ if(q.get('lang')==='en'){localStorage.setItem('adpll-lang','en');return;}
+ var saved=localStorage.getItem('adpll-lang');
+ if(saved==='zh'){location.replace('zh/');return;}
+ if(saved==='en')return;
+ if(location.protocol!=='https:'&&location.protocol!=='http:')return;
+ var ctl=new AbortController();var timer=setTimeout(function(){ctl.abort();},1800);
+ fetch('https://ipapi.co/json/',{signal:ctl.signal}).then(function(r){return r.json();}).then(function(d){
+   clearTimeout(timer);
+   if(['CN','TW','HK','MO','SG'].indexOf(d.country_code)>=0){location.replace('zh/');}
+ }).catch(function(){clearTimeout(timer);});
+}catch(e){}
+})();
+</script>
+
+<style>
+:root{--bg:#0a0e1a;--bg2:#0d1224;--ink:#f2ead9;--muted:#c9c0ab;--faint:#a89f8a;--gold:#d4af6e;--gold2:#e8cf9a;--cta:#ff5a36;--cta-ink:#fff7ef;--line:rgba(212,175,110,.22);--card:rgba(242,234,217,.04)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(1100px 700px at 78% 8%,#16204a 0%,var(--bg) 55%) fixed,var(--bg);color:var(--ink);font-family:ui-sans-system,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--gold2)}
+.serif{font-family:Georgia,"Times New Roman","Songti SC","STSong","SimSun",serif}
+header{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:28px;padding:22px clamp(20px,4.5vw,56px);font-size:14px}
+.wordmark{font-family:Georgia,"Songti SC",serif;font-size:19px;letter-spacing:.14em;color:var(--ink);text-decoration:none}
+.wordmark b{color:var(--gold);font-weight:400}
+header nav{margin-left:auto;display:flex;gap:26px;align-items:center}
+header nav a{color:var(--muted);text-decoration:none}
+header nav a:hover{color:var(--ink)}
+.lang{border:1px solid var(--line);border-radius:999px;padding:3px 12px}
+.hero{min-height:100svh;display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);align-items:center;padding:96px clamp(20px,4.5vw,56px) 48px;max-width:1560px;margin:0 auto}
+.eyebrow{font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);margin-bottom:26px}
+h1{font-family:Georgia,"Times New Roman","Songti SC","STSong",serif;font-weight:400;font-size:clamp(40px,4.3vw,66px);line-height:1.08;letter-spacing:.01em}
+h1 .l2{color:var(--gold);font-style:italic}
+.lede{overflow-wrap:anywhere;margin-top:22px;font-size:clamp(15px,1.25vw,18px);color:var(--muted);max-width:34em}
+.bignum{margin-top:32px;display:flex;align-items:baseline;gap:14px}
+.bignum .n{font-family:Georgia,"Songti SC",serif;font-size:clamp(64px,6.2vw,96px);line-height:1;color:var(--ink)}
+.bignum .u{font-family:Georgia,serif;font-size:clamp(24px,2.4vw,36px);color:var(--gold);font-style:italic}
+.caption{overflow-wrap:anywhere;margin-top:10px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;letter-spacing:.06em;color:var(--faint);max-width:36em}
+.caption b{color:var(--gold2);font-weight:600}
+.cta-row{margin-top:30px;display:flex;align-items:center;gap:30px;flex-wrap:wrap}
+.cta{background:var(--cta);color:var(--cta-ink);text-decoration:none;font-weight:600;font-size:15px;padding:14px 30px;border-radius:999px;box-shadow:0 8px 32px rgba(255,90,54,.35)}
+.cta:hover{background:#ff6c4a}
+.textlink{color:var(--muted);text-decoration:none;font-size:15px;border-bottom:1px solid var(--line);padding-bottom:2px}
+.textlink:hover{color:var(--ink)}
+.stage{padding-left:clamp(10px,3vw,48px)}
+.frame{position:relative;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(242,234,217,.05),rgba(242,234,217,.015));padding:18px 18px 14px}
+.frame canvas{display:block;width:100%;height:min(56vh,520px);min-height:340px;cursor:crosshair}
+.tag{position:absolute;font-size:11px;letter-spacing:.22em;color:var(--faint);text-transform:uppercase}
+.tag.tl{top:16px;left:20px}.tag.tr{top:16px;right:20px;text-align:right}
+.tag .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5a6378;margin-right:7px;vertical-align:1px;transition:background .3s}
+.tag.locked{color:var(--gold2)}.tag.locked .dot{background:#57e6a9;box-shadow:0 0 10px #57e6a9}
+.hint{margin-top:12px;font-size:12px;color:var(--faint);letter-spacing:.08em;text-align:right}
+main{max-width:1180px;margin:0 auto;padding:40px clamp(20px,4.5vw,56px) 30px}
+section{padding:64px 0;border-top:1px solid var(--line)}
+h2{font-family:Georgia,"Songti SC",serif;font-weight:400;font-size:clamp(28px,3vw,40px);margin-bottom:14px}
+h2 .g{color:var(--gold);font-style:italic}
+.sub{color:var(--muted);max-width:44em;margin-bottom:36px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid rgba(212,175,110,.14);border-radius:14px;padding:24px}
+.card h3{font-size:16px;margin-bottom:8px;color:var(--gold2)}
+.card p{font-size:14px;color:var(--muted)}
+.card code{color:var(--ink);font-size:12.5px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-top:8px}
+.stat .v{font-family:Georgia,"Songti SC",serif;font-size:clamp(36px,3.6vw,52px);color:var(--ink)}
+.stat .v span{font-size:.5em;color:var(--gold);font-style:italic}
+.stat .k{font-size:12.5px;color:var(--faint);letter-spacing:.05em;margin-top:4px}
+pre{background:#070b16;border:1px solid rgba(212,175,110,.18);border-radius:14px;padding:24px;overflow-x:auto;font-size:13.5px;line-height:1.8;color:#e6ddc8}
+pre .c{color:#8f97ad}
+.links{display:flex;flex-wrap:wrap;gap:14px}
+.links a{border:1px solid var(--line);border-radius:999px;padding:10px 22px;text-decoration:none;color:var(--muted);font-size:14px}
+.links a:hover{color:var(--ink);border-color:var(--gold)}
+.star{margin-top:10px}
+.star img{max-width:100%;height:auto;border-radius:12px;background:#fff}
+footer{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:26px clamp(20px,4.5vw,56px) 34px;font-size:12px;color:var(--faint);letter-spacing:.06em;border-top:1px solid var(--line)}
+footer a{color:var(--faint)}
+@media(max-width:900px){
+ .hero{grid-template-columns:minmax(0,1fr);padding-top:96px;gap:44px}
+ .stage{padding-left:0}
+ .frame canvas{height:320px;min-height:0}
+ header{gap:16px}header nav{gap:16px}
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="wordmark" href="./">ADPLL <b>Lab</b></a>
+  <nav>
+    <a href="https://github.com/ai4icer/adpll-modeling">GitHub</a>
+    <a class="lang" href="zh/" onclick="try{localStorage.setItem('adpll-lang','zh')}catch(e){}">中文</a>
+  </nav>
+</header>
+
+<div class="hero">
+  <div>
+    <p class="eyebrow">Fractional-N · All-Digital PLL · Open Models</p>
+    <h1>Every femtosecond,<br><span class="l2">accounted for.</span></h1>
+    <p class="lede">ADPLL Lab is a pure-Python behavioral model of a fractional-N all-digital PLL: TDC quantization and INL, DCO phase noise and gain nonlinearity, digital loop filtering, fractional spurs and lock transients — each block checked against closed-form theory and Monte Carlo, every assumption stated, reproducible and challengeable.</p>
+    <div class="bignum"><span class="n" id="bignum">0</span><span class="u">fs</span></div>
+    <p class="caption">rms jitter · integrated 100 Hz–20 MHz · good reference · LC DCO · 1 ps TDC · fc = 600 kHz<br><b>Model, not silicon</b> — assumptions stated, numbers reproducible</p>
+    <div class="cta-row">
+      <a class="cta" href="https://github.com/ai4icer/adpll-modeling">Explore on GitHub</a>
+      <a class="textlink" href="https://github.com/ai4icer/adpll-modeling/blob/main/docs/theory/README.md">Read the theory notes →</a>
+    </div>
+  </div>
+  <div class="stage">
+    <div class="frame">
+      <span class="tag tl">REF 40 MHz</span>
+      <span class="tag tr" id="lockstatus" data-locked="LOCKED" data-acquiring="ACQUIRING"><span class="dot"></span>ACQUIRING</span>
+      <canvas id="lock" aria-label="Animation of reference and DCO phase waveforms converging into lock"></canvas>
+    </div>
+    <p class="hint">Hover the waveforms: inject a phase disturbance, watch the loop re-lock</p>
+  </div>
+</div>
+
+<main>
+<section>
+  <h2>The model chain, <span class="g">block by block</span></h2>
+  <p class="sub">The non-idealities that usually live only inside proprietary EDA flows, as small readable pure-Python (standard library only) models you can run anywhere.</p>
+  <div class="grid">
+<div class="card"><h3>TDC non-idealities</h3><p>Quantization, INL profiles (bow/cubic/sine + random-DNL accumulation), gain error and offset; in-band phase-noise floor, jitter and spur conversion.</p><p style="margin-top:10px"><code>src/tdc_model.py</code></p></div>
+<div class="card"><h3>DCO phase noise</h3><p>Leeson three-segment spectrum (1/f³ + 1/f² + floor), LC/ring presets, KDCO bow and capacitor-bank cubic law, frequency-quantization noise, optimal-bandwidth search.</p><p style="margin-top:10px"><code>src/dco_model.py</code></p></div>
+<div class="card"><h3>Loop & noise transfer</h3><p>Discrete-time PI loop-filter design in the z-domain, gain scheduling, phase margin and noise bandwidth; per-source spectra integrated through the real transfer functions.</p><p style="margin-top:10px"><code>src/loop_model.py · src/noise_model.py</code></p></div>
+<div class="card"><h3>Fractional-N & lock</h3><p>Delta-sigma division (MASH 1-1-1) shaped noise and fractional-tone prediction; time-domain lock/transient model, gear-shift acquisition, Monte Carlo lock rate.</p><p style="margin-top:10px"><code>src/dsm_model.py · src/transient_model.py</code></p></div>
+<div class="card"><h3>HDL equivalents</h3><p>Full-loop real-number models: SystemVerilog (runs under Icarus Verilog / Verilator, incl. a per-cycle jitter variant) and a Verilog-AMS equivalent.</p><p style="margin-top:10px"><code>hdl/adpll_rnm.sv · hdl/adpll_va.va</code></p></div>
+<div class="card"><h3>Theory notes</h3><p>Six IEEE Transactions-style theory notes plus a 10-page PDF preprint (not peer reviewed): architecture, TDC, DCO, loop, noise transfer, limit cycles and failure boundaries.</p><p style="margin-top:10px"><code>docs/theory/ · paper/</code></p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Numbers, <span class="g">with their conditions</span></h2>
+  <p class="sub">Jitter is always quoted with its integration band and reference tier. Everything below is simulation under stated model assumptions — not a measurement of any chip.</p>
+  <div class="stats">
+<div class="stat"><div class="v">208<span> fs</span></div><div class="k">default operating point rms jitter · 100 Hz–20 MHz · good reference · fc 600 kHz</div></div>
+<div class="stat"><div class="v">112<span> fs</span></div><div class="k">best modeled · premium reference · 0.5 ps TDC · fc ≈ 956 kHz</div></div>
+<div class="stat"><div class="v">99.87<span> %</span></div><div class="k">Monte Carlo lock rate · 72,000 trials · settling 1.03 µs</div></div>
+<div class="stat"><div class="v">432<span> k</span></div><div class="k">sweep rows · TDC 24,075 + DCO 408,292 · deterministic seeds</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Quick<span class="g">start</span></h2>
+  <p class="sub">No dependencies beyond Python 3.8+ (standard library only).</p>
+<pre>git clone https://github.com/ai4icer/adpll-modeling.git
+cd adpll-modeling
+python3 examples/quickstart.py        <span class="c"># headline TDC / DCO / loop numbers</span>
+python3 src/tdc_model.py              <span class="c"># TDC floor table + INL self-check</span>
+python3 src/dco_model.py              <span class="c"># DCO presets, jitter vs bandwidth</span>
+python3 -m unittest discover -s tests -v   <span class="c"># headline-number regression tests</span></pre>
+</section>
+
+<section>
+  <h2>Links</h2>
+  <div class="links">
+    <a href="https://github.com/ai4icer/adpll-modeling">GitHub repository</a>
+    <a href="https://doi.org/10.5281/zenodo.25221871">DOI · Zenodo</a>
+    <a href="https://github.com/ai4icer/adpll-modeling/blob/main/docs/theory/README.md">Theory notes</a>
+    <a href="https://github.com/ai4icer/adpll-modeling/blob/main/paper/adpll-theory-ieee.pdf">PDF preprint</a>
+    <a href="https://github.com/ai4icer/adpll-modeling/blob/main/README.zh-CN.md">中文 README</a>
+  </div>
+</section>
+
+<section>
+  <h2>Star <span class="g">History</span></h2>
+  <p class="star"><a href="https://star-history.com/#ai4icer/adpll-modeling&amp;Date"><img src="https://api.star-history.com/svg?repos=ai4icer/adpll-modeling&amp;type=Date" alt="Star History Chart" loading="lazy"></a></p>
+</section>
+</main>
+
+<footer>
+  <span>ADPLL Lab · MIT License · model, not silicon</span>
+  <span><a href="https://doi.org/10.5281/zenodo.25221871">DOI 10.5281/zenodo.25221871</a></span>
+</footer>
+<script>
+(function(){
+var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// count-up
+var el=document.getElementById('bignum');
+if(el){ if(reduce){el.textContent='208';}
+ else{var t0=null;var step=function(ts){if(!t0)t0=ts;var p=Math.min((ts-t0)/1600,1);var e=1-Math.pow(1-p,3);el.textContent=Math.round(208*e);if(p<1)requestAnimationFrame(step);};requestAnimationFrame(step);} }
+// phase-lock canvas
+var cv=document.getElementById('lock');if(!cv)return;
+var ctx=cv.getContext('2d');
+var status=document.getElementById('lockstatus');
+var W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);if(reduce)draw(0,0);}
+var phi0=2.3,start=performance.now(),locked=false;
+function phaseError(t){ // 2nd-order PLL step response, zeta~0.45
+ var wn=2.6,z=0.45,wd=wn*Math.sqrt(1-z*z);
+ return phi0*Math.exp(-z*wn*t)*(Math.cos(wd*t)+(z*wn/wd)*Math.sin(wd*t));
+}
+function wave(y0,amp,phase,color,width,glow){
+ ctx.beginPath();
+ for(var x=0;x<=W;x+=2){var y=y0+amp*Math.sin((x/W)*Math.PI*6+phase);x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+ ctx.strokeStyle=color;ctx.lineWidth=width;ctx.shadowBlur=glow;ctx.shadowColor=color;ctx.stroke();ctx.shadowBlur=0;
+}
+function draw(t,phi){
+ ctx.clearRect(0,0,W,H);
+ var mid=H*0.52,amp=H*0.30;
+ // grid
+ ctx.strokeStyle='rgba(212,175,110,0.10)';ctx.lineWidth=1;
+ for(var i=1;i<6;i++){var gx=W*i/6;ctx.beginPath();ctx.moveTo(gx,H*0.12);ctx.lineTo(gx,H*0.92);ctx.stroke();}
+ ctx.strokeStyle='rgba(242,234,217,0.16)';ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(W,mid);ctx.stroke();
+ // zero-crossing markers (reference)
+ ctx.fillStyle='rgba(212,175,110,0.85)';
+ for(var k=0;k<=6;k++){var mx=W*k/6;ctx.beginPath();ctx.arc(mx,mid,3,0,7);ctx.fill();}
+ var drift=t*0.9;
+ wave(mid,amp,drift,'rgba(212,175,110,0.55)',4.5,12);          // reference
+ wave(mid,amp,drift+phi,'rgba(255,122,89,0.95)',2.4,14);    // DCO
+ // phase-error readout bar
+ var bw=Math.min(W*0.5,340),bx=(W-bw)/2,by=H*0.90;
+ ctx.fillStyle='rgba(242,234,217,0.12)';ctx.fillRect(bx,by,bw,3);
+ var frac=Math.max(-1,Math.min(1,phi/2.6));
+ ctx.fillStyle=locked?'#57e6a9':'#ff7a59';
+ ctx.fillRect(bx+bw/2,by,bw/2*frac,3);
+ ctx.fillStyle='rgba(201,192,171,0.9)';ctx.font='11px ui-monospace,monospace';ctx.textAlign='center';
+ ctx.fillText('phase error  '+(phi>=0?'+':'')+phi.toFixed(2)+' rad',W/2,by+22);
+}
+var last=0;
+function frame(ts){
+ requestAnimationFrame(frame);
+ if(ts-last<33)return;last=ts; // ~30 fps, deliberately restrained
+ var t=(ts-start)/1000;
+ var phi=phaseError(t);
+ if(Math.abs(phi)<0.02&&t>1.2){phi+=(Math.random()-0.5)*0.012; // residual jitter
+   if(!locked){locked=true;status.classList.add('locked');status.childNodes[1].textContent=status.dataset.locked;}}
+ draw(t,phi);
+}
+function perturb(){
+ phi0=(Math.random()<0.5?-1:1)*(1.4+Math.random()*1.4);
+ start=performance.now();locked=false;
+ status.classList.remove('locked');status.childNodes[1].textContent=status.dataset.acquiring;
+}
+cv.addEventListener('pointerenter',function(){if(!reduce)perturb();});
+cv.addEventListener('pointerdown',function(){if(!reduce)perturb();});
+window.addEventListener('resize',resize);
+resize();
+if(reduce){locked=true;status.classList.add('locked');status.childNodes[1].textContent=status.dataset.locked;draw(0,0);}
+else requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

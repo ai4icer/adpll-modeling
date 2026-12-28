@@ -1,261 +1,277 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ADPLL Lab — Fractional-N ADPLL Behavioral Models</title>
-<meta name="description" content="Open fractional-N all-digital PLL (ADPLL) behavioral models in pure Python: TDC/DCO non-idealities, phase-noise and jitter budgeting, Monte Carlo, SystemVerilog/Verilog-AMS equivalents. Default operating point 208 fs rms jitter (model, not silicon).">
-<meta name="keywords" content="ADPLL,all-digital PLL,fractional-N,jitter,phase noise,TDC,DCO,behavioral model,Monte Carlo,open source">
+<title>ADPLL 行为级建模 · 208 fs 模型基线（非硅实测）| adpll-modeling</title>
+<meta name="description" content="全数字分数分频锁相环 ADPLL 行为级建模开源项目：TDC 量化与 INL、DCO 相位噪声、数字环路滤波器、噪声传递与抖动积分。默认工作点 208 fs、最好建模点 112 fs，均为行为级模型结果（100 Hz–20 MHz 积分带），非流片实测。">
 <link rel="canonical" href="https://ai4icer.github.io/adpll-modeling/">
-<link rel="alternate" hreflang="en" href="https://ai4icer.github.io/adpll-modeling/">
-<link rel="alternate" hreflang="zh-CN" href="https://ai4icer.github.io/adpll-modeling/zh/">
-<link rel="alternate" hreflang="x-default" href="https://ai4icer.github.io/adpll-modeling/">
+<link rel="alternate" hreflang="zh-CN" href="https://ai4icer.github.io/adpll-modeling/">
+<link rel="alternate" hreflang="en" href="https://ai4icer.github.io/adpll-modeling/zh/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="ADPLL Lab — Fractional-N ADPLL Behavioral Models">
-<meta property="og:description" content="Open fractional-N all-digital PLL (ADPLL) behavioral models in pure Python: TDC/DCO non-idealities, phase-noise and jitter budgeting, Monte Carlo, SystemVerilog/Verilog-AMS equivalents. Default operating point 208 fs rms jitter (model, not silicon).">
+<meta property="og:title" content="ADPLL 行为级建模 · 208 fs 模型基线（非硅实测）">
+<meta property="og:description" content="Fractional-N ADPLL behavioral models: live in-browser phase-noise/jitter model, 208 fs default / 112 fs best modeled point (100 Hz-20 MHz, model, not silicon).">
 <meta property="og:url" content="https://ai4icer.github.io/adpll-modeling/">
-
-<script>
-(function(){
-try{
- var q=new URLSearchParams(location.search);
- if(q.get('lang')==='en'){localStorage.setItem('adpll-lang','en');return;}
- var saved=localStorage.getItem('adpll-lang');
- if(saved==='zh'){location.replace('zh/');return;}
- if(saved==='en')return;
- if(location.protocol!=='https:'&&location.protocol!=='http:')return;
- var ctl=new AbortController();var timer=setTimeout(function(){ctl.abort();},1800);
- fetch('https://ipapi.co/json/',{signal:ctl.signal}).then(function(r){return r.json();}).then(function(d){
-   clearTimeout(timer);
-   if(['CN','TW','HK','MO','SG'].indexOf(d.country_code)>=0){location.replace('zh/');}
- }).catch(function(){clearTimeout(timer);});
-}catch(e){}
-})();
-</script>
-
 <style>
-:root{--bg:#0a0e1a;--bg2:#0d1224;--ink:#f2ead9;--muted:#c9c0ab;--faint:#a89f8a;--gold:#d4af6e;--gold2:#e8cf9a;--cta:#ff5a36;--cta-ink:#fff7ef;--line:rgba(212,175,110,.22);--card:rgba(242,234,217,.04)}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{background:radial-gradient(1100px 700px at 78% 8%,#16204a 0%,var(--bg) 55%) fixed,var(--bg);color:var(--ink);font-family:ui-sans-system,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-a{color:var(--gold2)}
-.serif{font-family:Georgia,"Times New Roman","Songti SC","STSong","SimSun",serif}
-header{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:28px;padding:22px clamp(20px,4.5vw,56px);font-size:14px}
-.wordmark{font-family:Georgia,"Songti SC",serif;font-size:19px;letter-spacing:.14em;color:var(--ink);text-decoration:none}
-.wordmark b{color:var(--gold);font-weight:400}
-header nav{margin-left:auto;display:flex;gap:26px;align-items:center}
-header nav a{color:var(--muted);text-decoration:none}
-header nav a:hover{color:var(--ink)}
-.lang{border:1px solid var(--line);border-radius:999px;padding:3px 12px}
-.hero{min-height:100svh;display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);align-items:center;padding:96px clamp(20px,4.5vw,56px) 48px;max-width:1560px;margin:0 auto}
-.eyebrow{font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);margin-bottom:26px}
-h1{font-family:Georgia,"Times New Roman","Songti SC","STSong",serif;font-weight:400;font-size:clamp(40px,4.3vw,66px);line-height:1.08;letter-spacing:.01em}
-h1 .l2{color:var(--gold);font-style:italic}
-.lede{overflow-wrap:anywhere;margin-top:22px;font-size:clamp(15px,1.25vw,18px);color:var(--muted);max-width:34em}
-.bignum{margin-top:32px;display:flex;align-items:baseline;gap:14px}
-.bignum .n{font-family:Georgia,"Songti SC",serif;font-size:clamp(64px,6.2vw,96px);line-height:1;color:var(--ink)}
-.bignum .u{font-family:Georgia,serif;font-size:clamp(24px,2.4vw,36px);color:var(--gold);font-style:italic}
-.caption{overflow-wrap:anywhere;margin-top:10px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;letter-spacing:.06em;color:var(--faint);max-width:36em}
-.caption b{color:var(--gold2);font-weight:600}
-.cta-row{margin-top:30px;display:flex;align-items:center;gap:30px;flex-wrap:wrap}
-.cta{background:var(--cta);color:var(--cta-ink);text-decoration:none;font-weight:600;font-size:15px;padding:14px 30px;border-radius:999px;box-shadow:0 8px 32px rgba(255,90,54,.35)}
-.cta:hover{background:#ff6c4a}
-.textlink{color:var(--muted);text-decoration:none;font-size:15px;border-bottom:1px solid var(--line);padding-bottom:2px}
-.textlink:hover{color:var(--ink)}
-.stage{padding-left:clamp(10px,3vw,48px)}
-.frame{position:relative;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(242,234,217,.05),rgba(242,234,217,.015));padding:18px 18px 14px}
-.frame canvas{display:block;width:100%;height:min(56vh,520px);min-height:340px;cursor:crosshair}
-.tag{position:absolute;font-size:11px;letter-spacing:.22em;color:var(--faint);text-transform:uppercase}
-.tag.tl{top:16px;left:20px}.tag.tr{top:16px;right:20px;text-align:right}
-.tag .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5a6378;margin-right:7px;vertical-align:1px;transition:background .3s}
-.tag.locked{color:var(--gold2)}.tag.locked .dot{background:#57e6a9;box-shadow:0 0 10px #57e6a9}
-.hint{margin-top:12px;font-size:12px;color:var(--faint);letter-spacing:.08em;text-align:right}
-main{max-width:1180px;margin:0 auto;padding:40px clamp(20px,4.5vw,56px) 30px}
-section{padding:64px 0;border-top:1px solid var(--line)}
-h2{font-family:Georgia,"Songti SC",serif;font-weight:400;font-size:clamp(28px,3vw,40px);margin-bottom:14px}
-h2 .g{color:var(--gold);font-style:italic}
-.sub{color:var(--muted);max-width:44em;margin-bottom:36px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
-.card{background:var(--card);border:1px solid rgba(212,175,110,.14);border-radius:14px;padding:24px}
-.card h3{font-size:16px;margin-bottom:8px;color:var(--gold2)}
-.card p{font-size:14px;color:var(--muted)}
-.card code{color:var(--ink);font-size:12.5px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-top:8px}
-.stat .v{font-family:Georgia,"Songti SC",serif;font-size:clamp(36px,3.6vw,52px);color:var(--ink)}
-.stat .v span{font-size:.5em;color:var(--gold);font-style:italic}
-.stat .k{font-size:12.5px;color:var(--faint);letter-spacing:.05em;margin-top:4px}
-pre{background:#070b16;border:1px solid rgba(212,175,110,.18);border-radius:14px;padding:24px;overflow-x:auto;font-size:13.5px;line-height:1.8;color:#e6ddc8}
-pre .c{color:#8f97ad}
-.links{display:flex;flex-wrap:wrap;gap:14px}
-.links a{border:1px solid var(--line);border-radius:999px;padding:10px 22px;text-decoration:none;color:var(--muted);font-size:14px}
-.links a:hover{color:var(--ink);border-color:var(--gold)}
-.star{margin-top:10px}
-.star img{max-width:100%;height:auto;border-radius:12px;background:#fff}
-footer{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:26px clamp(20px,4.5vw,56px) 34px;font-size:12px;color:var(--faint);letter-spacing:.06em;border-top:1px solid var(--line)}
-footer a{color:var(--faint)}
-@media(max-width:900px){
- .hero{grid-template-columns:minmax(0,1fr);padding-top:96px;gap:44px}
- .stage{padding-left:0}
- .frame canvas{height:320px;min-height:0}
- header{gap:16px}header nav{gap:16px}
-}
+:root{--bg:#f7f8fb;--surface:#fff;--ink:#111827;--body:#334155;--mut:#64748b;--line:rgba(15,23,42,.10);--acc:#0f766e;--red:#DC2626;--green:#16A34A;
+--disp:'Roboto Flex',system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+--sans:Geist,system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+--mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.65 var(--sans);font-variant-numeric:tabular-nums}
+body::before{content:'';display:block;height:4px;background:linear-gradient(90deg,#14b8a6,#2563eb,#7c3aed,#ec4899,#f97316)}
+a{color:var(--acc)} .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{padding:52px 0 8px}
+.tag{display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:var(--surface)}
+h1{font-family:var(--disp);font-size:56px;font-weight:750;letter-spacing:-.03em;line-height:1.05;color:var(--ink);margin:20px 0 10px}
+h1 .en{display:block;color:var(--mut);font-size:24px;font-weight:500;letter-spacing:-.01em;margin-top:6px}
+.lede{font-size:18.5px;color:var(--body);max-width:820px;margin:0}
+.honest{border:1px solid var(--line);border-left:3px solid var(--red);background:var(--surface);border-radius:0 14px 14px 0;padding:12px 16px;color:var(--body);font-size:14.5px;margin:20px 0 4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);margin:26px 0 6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.kpi{padding:18px 18px 16px;border-left:1px solid var(--line)}
+.kpi:first-child{border-left:none;padding-left:0}
+.kpi b{font-family:var(--disp);font-size:44px;font-weight:750;letter-spacing:-.03em;display:block;line-height:1.05;color:var(--ink)}
+.kpi b small{font-size:17px;font-weight:600;color:var(--mut);letter-spacing:0}
+.kpi span{color:var(--mut);font-size:12.5px;line-height:1.55;display:block;margin-top:7px}
+@media(max-width:860px){.kpis{grid-template-columns:1fr 1fr}.kpi:nth-child(3){border-left:none;padding-left:0}}
+section{padding:36px 0;border-top:1px solid var(--line)}
+h2{font-family:var(--disp);font-size:29px;font-weight:720;letter-spacing:-.02em;color:var(--ink);margin:0 0 6px}
+h2+.sub{color:var(--mut);margin-top:0;max-width:860px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:18px 0 4px}
+.blk{flex:1 1 130px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 12px;text-align:center}
+.blk b{display:block;font-size:16.5px;color:var(--ink)} .blk span{color:var(--mut);font-size:12.5px}
+.arr{align-self:center;color:var(--mut);font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 8px;font-size:17px;color:var(--ink);letter-spacing:-.01em}
+.card p{color:var(--body);margin:0 0 12px;font-size:14.5px}
+.card .num{font-family:var(--mono);color:var(--acc);font-weight:650;font-size:15px}
+.lab{display:grid;grid-template-columns:280px 1fr;gap:18px;align-items:start}
+@media(max-width:760px){.lab{grid-template-columns:1fr}h1{font-size:40px}}
+.ctrl{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.ctrl label{display:block;font-size:13px;color:var(--mut);margin:16px 0 5px}
+.ctrl output{color:var(--ink);font-weight:650;font-family:var(--mono);font-size:13px}
+.ctrl input[type=range]{width:100%;accent-color:var(--acc)}
+.ctrl select{width:100%;padding:7px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px}
+.bigjit{font-family:var(--disp);font-size:56px;font-weight:780;letter-spacing:-.03em;line-height:1;color:var(--ink)}
+.bigjit small{font-size:20px;font-weight:600;color:var(--mut)}
+canvas{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.bar{display:grid;grid-template-columns:86px 1fr 74px;gap:10px;align-items:center;font-size:13px;margin:7px 0;color:var(--body)}
+.bar i{display:block;height:10px;border-radius:3px}
+table{width:100%;border-collapse:collapse;font-size:14.5px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+td,th{border-bottom:1px solid var(--line);padding:10px 14px;text-align:left;color:var(--body)}
+tr:last-child td{border-bottom:none}
+th{font-family:var(--mono);font-size:12px;letter-spacing:.03em;color:var(--mut);font-weight:600;background:#fbfcfe}
+td b{color:var(--ink)}
+pre{background:#f1f5f9;border:1px solid var(--line);border-radius:14px;padding:16px;overflow:auto;font-family:var(--mono);font-size:13px;color:var(--ink);line-height:1.7}
+.btn{display:inline-block;background:var(--ink);color:#fff;font-weight:650;font-size:14.5px;border-radius:999px;padding:9px 18px;text-decoration:none;margin:4px 8px 4px 0}
+.btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+#lang{float:right;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 16px;cursor:pointer;font:inherit;font-size:14px}
+footer{color:var(--mut);padding:28px 0 52px;font-size:13.5px;border-top:1px solid var(--line)}
+.note{color:var(--mut);font-size:13.5px}
 </style>
 </head>
 <body>
+<div class="wrap">
 <header>
-  <a class="wordmark" href="./">ADPLL <b>Lab</b></a>
-  <nav>
-    <a href="https://github.com/ai4icer/adpll-modeling">GitHub</a>
-    <a class="lang" href="zh/" onclick="try{localStorage.setItem('adpll-lang','zh')}catch(e){}">中文</a>
-  </nav>
+<button id="lang">EN</button>
+<span class="tag" data-zh="开源行为级建模 · 纯 Python 标准库 · 9 天收官" data-en="Open behavioral modeling · pure Python stdlib · built in 9 days">开源行为级建模 · 纯 Python 标准库 · 9 天收官</span>
+<h1>ADPLL <span class="en">All-Digital Fractional-N PLL, modeled end to end</span></h1>
+<p class="lede" data-zh="全数字分数分频锁相环的行为级模型链：TDC 量化与 INL、DCO 相位噪声与增益非线性、数字 PI 环路、DSM 分数分频与杂散、锁定瞬态——每一块都对闭式理论与蒙特卡洛扫描验证，假设全部写明，可复现、可挑战。"
+data-en="A behavioral model chain for an all-digital fractional-N PLL: TDC quantization/INL, DCO phase noise and gain nonlinearity, digital PI loop, DSM fractional division and spurs, lock transients — each block checked against closed-form theory and Monte Carlo sweeps, every assumption explicit.">全数字分数分频锁相环的行为级模型链：TDC 量化与 INL、DCO 相位噪声与增益非线性、数字 PI 环路、DSM 分数分频与杂散、锁定瞬态——每一块都对闭式理论与蒙特卡洛扫描验证，假设全部写明，可复现、可挑战。</p>
+<div class="honest" data-zh="【诚实标注】：本页所有抖动数字均为行为级模型在既定假设下的仿真结果——无硅、无版图、非流片实测。报抖动必带积分带与参考档：默认 208 fs = 100 Hz–20 MHz、good 参考档、LC DCO、1 ps TDC、环路带宽 600 kHz。"
+data-en="Honest label:: every jitter number here is a behavioral-model result under stated assumptions — no silicon, no layout, not measured. Jitter is always quoted with integration band and reference tier: default 208 fs = 100 Hz–20 MHz, good reference, LC DCO, 1 ps TDC, 600 kHz loop bandwidth.">【诚实标注】：本页所有抖动数字均为行为级模型在既定假设下的仿真结果——无硅、无版图、非流片实测。报抖动必带积分带与参考档：默认 208 fs = 100 Hz–20 MHz、good 参考档、LC DCO、1 ps TDC、环路带宽 600 kHz。</div>
+<div class="kpis">
+<div class="kpi"><b>208 <small>fs rms</small></b><span data-zh="默认工作点模型抖动（100 Hz–20 MHz，good 参考，fc=600 kHz），距 10,980 点网格最优仅 1.1%" data-en="Default operating point, modeled (100 Hz–20 MHz, good ref, fc=600 kHz), within 1.1% of the 10,980-point grid optimum">默认工作点模型抖动（100 Hz–20 MHz，good 参考，fc=600 kHz），距 10,980 点网格最优仅 1.1%</span></div>
+<div class="kpi"><b>112 <small>fs rms</small></b><span data-zh="最好建模点（premium 参考，0.5 ps TDC，fc≈956 kHz）——参考档是第一杠杆" data-en="Best modeled point (premium ref, 0.5 ps TDC, fc≈956 kHz) — reference tier is the first lever">最好建模点（premium 参考，0.5 ps TDC，fc≈956 kHz）——参考档是第一杠杆</span></div>
+<div class="kpi"><b>99.87<small>%</small></b><span data-zh="锁定蒙特卡洛成功率（72,000 次试验），建立时间 1.03 µs（模型）" data-en="Lock Monte Carlo success (72,000 trials), 1.03 µs settling (modeled)">锁定蒙特卡洛成功率（72,000 次试验），建立时间 1.03 µs（模型）</span></div>
+<div class="kpi"><b>−119.73 <small>dBc/Hz</small></b><span data-zh="1 ps TDC 带内相噪底仿真值 vs 理论 −119.72（3.6 GHz 输出，40 MHz 参考）" data-en="1 ps TDC in-band floor, simulated vs −119.72 theory (3.6 GHz out, 40 MHz ref)">1 ps TDC 带内相噪底仿真值 vs 理论 −119.72（3.6 GHz 输出，40 MHz 参考）</span></div>
+</div>
+<p class="note">40 MHz 参考 · 输出 2.4–5 GHz（默认 3.6 GHz）· TDC ~1 ps（扫描 0.5–10 ps）· DCO 细步进 ~10 kHz @3.6 GHz · 环路带宽 10 kHz–2 MHz</p>
 </header>
 
-<div class="hero">
-  <div>
-    <p class="eyebrow">Fractional-N · All-Digital PLL · Open Models</p>
-    <h1>Every femtosecond,<br><span class="l2">accounted for.</span></h1>
-    <p class="lede">ADPLL Lab is a pure-Python behavioral model of a fractional-N all-digital PLL: TDC quantization and INL, DCO phase noise and gain nonlinearity, digital loop filtering, fractional spurs and lock transients — each block checked against closed-form theory and Monte Carlo, every assumption stated, reproducible and challengeable.</p>
-    <div class="bignum"><span class="n" id="bignum">0</span><span class="u">fs</span></div>
-    <p class="caption">rms jitter · integrated 100 Hz–20 MHz · good reference · LC DCO · 1 ps TDC · fc = 600 kHz<br><b>Model, not silicon</b> — assumptions stated, numbers reproducible</p>
-    <div class="cta-row">
-      <a class="cta" href="https://github.com/ai4icer/adpll-modeling">Explore on GitHub</a>
-      <a class="textlink" href="https://github.com/ai4icer/adpll-modeling/blob/main/docs/theory/README.md">Read the theory notes →</a>
-    </div>
-  </div>
-  <div class="stage">
-    <div class="frame">
-      <span class="tag tl">REF 40 MHz</span>
-      <span class="tag tr" id="lockstatus" data-locked="LOCKED" data-acquiring="ACQUIRING"><span class="dot"></span>ACQUIRING</span>
-      <canvas id="lock" aria-label="Animation of reference and DCO phase waveforms converging into lock"></canvas>
-    </div>
-    <p class="hint">Hover the waveforms: inject a phase disturbance, watch the loop re-lock</p>
-  </div>
+<section>
+<h2 data-zh="信号怎么走" data-en="Following the signal">信号怎么走</h2>
+<p class="sub" data-zh="参考边沿与 DCO 边沿的时间差被 TDC 量化，数字环路滤波器积分出频率控制字，DSM 调制分数分频比——每个非理想效应都有独立模型与失效边界。"
+data-en="The TDC quantizes the time error between reference and DCO edges; the digital loop filter integrates it into a frequency word; a DSM dithers the fractional ratio. Every non-ideality has its own model and failure boundary.">参考边沿与 DCO 边沿的时间差被 TDC 量化，数字环路滤波器积分出频率控制字，DSM 调制分数分频比——每个非理想效应都有独立模型与失效边界。</p>
+<div class="flow">
+<div class="blk"><b>40 MHz 参考</b><span>premium / good / cheap 三档噪声</span></div><div class="arr">→</div>
+<div class="blk"><b>TDC</b><span>量化 · INL · 死区 · 增益塌缩</span></div><div class="arr">→</div>
+<div class="blk"><b>数字 PI 环路</b><span>z 域设计 · 相位裕度 · 增益调度</span></div><div class="arr">→</div>
+<div class="blk"><b>DCO</b><span>Leeson 相噪 · KDCO 非线性 · 电容阵列</span></div><div class="arr">→</div>
+<div class="blk"><b>3.6 GHz 输出</b><span>DSM 分数分频反馈 · 杂散预算</span></div>
 </div>
-
-<main>
-<section>
-  <h2>The model chain, <span class="g">block by block</span></h2>
-  <p class="sub">The non-idealities that usually live only inside proprietary EDA flows, as small readable pure-Python (standard library only) models you can run anywhere.</p>
-  <div class="grid">
-<div class="card"><h3>TDC non-idealities</h3><p>Quantization, INL profiles (bow/cubic/sine + random-DNL accumulation), gain error and offset; in-band phase-noise floor, jitter and spur conversion.</p><p style="margin-top:10px"><code>src/tdc_model.py</code></p></div>
-<div class="card"><h3>DCO phase noise</h3><p>Leeson three-segment spectrum (1/f³ + 1/f² + floor), LC/ring presets, KDCO bow and capacitor-bank cubic law, frequency-quantization noise, optimal-bandwidth search.</p><p style="margin-top:10px"><code>src/dco_model.py</code></p></div>
-<div class="card"><h3>Loop & noise transfer</h3><p>Discrete-time PI loop-filter design in the z-domain, gain scheduling, phase margin and noise bandwidth; per-source spectra integrated through the real transfer functions.</p><p style="margin-top:10px"><code>src/loop_model.py · src/noise_model.py</code></p></div>
-<div class="card"><h3>Fractional-N & lock</h3><p>Delta-sigma division (MASH 1-1-1) shaped noise and fractional-tone prediction; time-domain lock/transient model, gear-shift acquisition, Monte Carlo lock rate.</p><p style="margin-top:10px"><code>src/dsm_model.py · src/transient_model.py</code></p></div>
-<div class="card"><h3>HDL equivalents</h3><p>Full-loop real-number models: SystemVerilog (runs under Icarus Verilog / Verilator, incl. a per-cycle jitter variant) and a Verilog-AMS equivalent.</p><p style="margin-top:10px"><code>hdl/adpll_rnm.sv · hdl/adpll_va.va</code></p></div>
-<div class="card"><h3>Theory notes</h3><p>Six IEEE Transactions-style theory notes plus a 10-page PDF preprint (not peer reviewed): architecture, TDC, DCO, loop, noise transfer, limit cycles and failure boundaries.</p><p style="margin-top:10px"><code>docs/theory/ · paper/</code></p></div>
-  </div>
 </section>
 
 <section>
-  <h2>Numbers, <span class="g">with their conditions</span></h2>
-  <p class="sub">Jitter is always quoted with its integration band and reference tier. Everything below is simulation under stated model assumptions — not a measurement of any chip.</p>
-  <div class="stats">
-<div class="stat"><div class="v">208<span> fs</span></div><div class="k">default operating point rms jitter · 100 Hz–20 MHz · good reference · fc 600 kHz</div></div>
-<div class="stat"><div class="v">112<span> fs</span></div><div class="k">best modeled · premium reference · 0.5 ps TDC · fc ≈ 956 kHz</div></div>
-<div class="stat"><div class="v">99.87<span> %</span></div><div class="k">Monte Carlo lock rate · 72,000 trials · settling 1.03 µs</div></div>
-<div class="stat"><div class="v">432<span> k</span></div><div class="k">sweep rows · TDC 24,075 + DCO 408,292 · deterministic seeds</div></div>
-  </div>
+<h2 data-zh="在本页实时跑模型" data-en="Run the model live in this tab">在本页实时跑模型</h2>
+<p class="sub" data-zh="浏览器内 JS 简化噪声传递模型：参考/TDC/量化噪声经低通传递、DCO 噪声经高通传递，100 Hz–20 MHz 数值积分。基线（fc=600 kHz、good 参考、1 ps TDC）按仓库真实分解校准：参考/DCO/TDC/量化 ≈ 174/78/68/50 fs，RSS = 208 fs。拖动参数看最优带宽如何移动——这不是仓库的完整模型，完整版在 GitHub。"
+data-en="A simplified JS noise-transfer model in your browser: reference/TDC/quantization noise through the low-pass transfer, DCO noise through the high-pass, integrated 100 Hz–20 MHz. The baseline (fc=600 kHz, good ref, 1 ps TDC) is calibrated to the repo's real decomposition: ref/DCO/TDC/quant ≈ 174/78/68/50 fs, RSS = 208 fs. Drag the parameters and watch the optimum move — the full model lives on GitHub.">浏览器内 JS 简化噪声传递模型：参考/TDC/量化噪声经低通传递、DCO 噪声经高通传递，100 Hz–20 MHz 数值积分。基线（fc=600 kHz、good 参考、1 ps TDC）按仓库真实分解校准：参考/DCO/TDC/量化 ≈ 174/78/68/50 fs，RSS = 208 fs。拖动参数看最优带宽如何移动——这不是仓库的完整模型，完整版在 GitHub。</p>
+<div class="lab">
+<div class="ctrl">
+<div class="bigjit"><span id="jit">208</span> <small>fs rms</small></div>
+<div class="note" data-zh="模型积分抖动 · 100 Hz–20 MHz" data-en="Modeled integrated jitter · 100 Hz–20 MHz">模型积分抖动 · 100 Hz–20 MHz</div>
+<label><span data-zh="环路带宽 fc" data-en="Loop bandwidth fc">环路带宽 fc</span> <output id="ofc">600 kHz</output></label>
+<input type="range" id="fc" min="5" max="6.3" step="0.001" value="5.778">
+<label data-zh="参考噪声档" data-en="Reference tier">参考噪声档</label>
+<select id="ref"><option value="0.35">premium</option><option value="1" selected>good（默认）</option><option value="3.5">cheap</option></select>
+<label><span data-zh="TDC 分辨率" data-en="TDC resolution">TDC 分辨率</span> <output id="odt">1.0 ps</output></label>
+<input type="range" id="dt" min="0.5" max="5" step="0.1" value="1">
+<label><span data-zh="DCO 相噪偏移" data-en="DCO phase-noise offset">DCO 相噪偏移</span> <output id="odco">0 dB（LC 预设 −124 dBc/Hz @1 MHz）</output></label>
+<input type="range" id="dco" min="-10" max="15" step="1" value="0">
+<div id="bars" style="margin-top:16px"></div>
+<p class="note" data-zh="假设：一阶等效传递函数；参考档缩放、TDC 底 ∝ dt²、DCO 1/f² 谱为简化形状，基线点与仓库分解对齐，其余参数点为趋势演示。" data-en="Assumptions: first-order equivalent transfers; tier scaling, TDC floor ∝ dt², DCO 1/f² shape are simplifications — baseline matches the repo decomposition, other points show trends.">假设：一阶等效传递函数；参考档缩放、TDC 底 ∝ dt²、DCO 1/f² 谱为简化形状，基线点与仓库分解对齐，其余参数点为趋势演示。</p>
+</div>
+<div><canvas id="spec" width="900" height="520"></canvas>
+<p class="note" id="hover" data-zh="输出相噪谱（dBc/Hz vs 偏移频率）：总谱 + 四个分量。悬停读数。" data-en="Output phase-noise spectrum (dBc/Hz vs offset): total + four components. Hover to read.">输出相噪谱（dBc/Hz vs 偏移频率）：总谱 + 四个分量。悬停读数。</p></div>
+</div>
 </section>
 
 <section>
-  <h2>Quick<span class="g">start</span></h2>
-  <p class="sub">No dependencies beyond Python 3.8+ (standard library only).</p>
-<pre>git clone https://github.com/ai4icer/adpll-modeling.git
-cd adpll-modeling
-python3 examples/quickstart.py        <span class="c"># headline TDC / DCO / loop numbers</span>
-python3 src/tdc_model.py              <span class="c"># TDC floor table + INL self-check</span>
-python3 src/dco_model.py              <span class="c"># DCO presets, jitter vs bandwidth</span>
-python3 -m unittest discover -s tests -v   <span class="c"># headline-number regression tests</span></pre>
+<h2 data-zh="模型验证基线（不是 sign-off）" data-en="Model verification baseline (not sign-off)">模型验证基线（不是 sign-off）</h2>
+<p class="sub" data-zh="没有版图提取、没有 PVT 角落、没有硅——这里的「基线」是模型对理论、扫描与已发表锚点的对账结果，数字带口径与边界。"
+data-en="No layout extraction, no PVT corners, no silicon — this baseline reconciles the model against theory, sweeps, and published anchors, with conditions and boundaries attached.">没有版图提取、没有 PVT 角落、没有硅——这里的「基线」是模型对理论、扫描与已发表锚点的对账结果，数字带口径与边界。</p>
+<table>
+<tr><th data-zh="参考档（LC DCO，真实传递函数积分）" data-en="Reference tier (LC DCO, real transfer functions)">参考档（LC DCO，真实传递函数积分）</th><th data-zh="最优带宽" data-en="Optimal BW">最优带宽</th><th data-zh="总抖动 100 Hz–20 MHz" data-en="Total jitter 100 Hz–20 MHz">总抖动 100 Hz–20 MHz</th></tr>
+<tr><td>premium</td><td>663 kHz</td><td><b>134 fs</b></td></tr>
+<tr><td>good（默认档）</td><td>556 kHz</td><td><b>208 fs</b>（参考/DCO/TDC/量化 ≈ 174/78/68/50 fs）</td></tr>
+<tr><td>cheap</td><td>357 kHz</td><td><b>630 fs</b></td></tr>
+<tr><td data-zh="最好建模点：premium + 0.5 ps TDC" data-en="Best modeled: premium + 0.5 ps TDC">最好建模点：premium + 0.5 ps TDC</td><td>≈956 kHz</td><td><b>112 fs</b>（PM 78.7°，峰化 0.75 dB）</td></tr>
+</table>
+<div class="grid" style="margin-top:16px">
+<div class="card"><h3 data-zh="对已发表锚点的诚实对账" data-en="Honest check vs a published anchor">对已发表锚点的诚实对账</h3>
+<p data-zh="对一篇已发表 GRO-TDC ADPLL，白噪声模型给出 351 fs（good 参考），论文实测约 940 fs——模型乐观约 2.7×。结论写在仓库里：预设校准决定数字，不是硅。"
+data-en="Against a published GRO-TDC ADPLL, the white-noise model gives 351 fs (good ref) vs ~940 fs measured — about 2.7× optimistic. The repo says so plainly: preset calibration decides the number, not silicon.">对一篇已发表 GRO-TDC ADPLL，白噪声模型给出 351 fs（good 参考），论文实测约 940 fs——模型乐观约 2.7×。结论写在仓库里：预设校准决定数字，不是硅。</p>
+<span class="num">351 vs 940 fs · 2.7×</span></div>
+<div class="card"><h3 data-zh="扫描规模" data-en="Sweep scale">扫描规模</h3>
+<p data-zh="TDC 24,075 行、DCO 408,292 行、环路 463,117 行、噪声传递 129,210 行、集成网格 10,980 点——确定性种子，流式 JSONL，可复跑。"
+data-en="TDC 24,075 rows, DCO 408,292, loop 463,117, noise transfer 129,210, integration grid 10,980 points — deterministic seeds, streaming JSONL, re-runnable.">TDC 24,075 行、DCO 408,292 行、环路 463,117 行、噪声传递 129,210 行、集成网格 10,980 点——确定性种子，流式 JSONL，可复跑。</p>
+<span class="num">1,035,674 rows</span></div>
+<div class="card"><h3 data-zh="失效边界先行" data-en="Failure boundaries first">失效边界先行</h3>
+<p data-zh="反例猎手与 BBPD 线性模型拆解：死区极限环残差 318 fs、零输出占比 89%，线性模型预测 111 fs——频域白噪声模型在死区失效，页面与仓库都双报、从不 RSS 合并。"
+data-en="Counterexample hunting and BBPD linear-model teardown: dead-zone limit-cycle residual 318 fs with 89% zero outputs, vs 111 fs linear prediction — the frequency-domain white-noise model fails in the dead zone; both are reported side by side, never RSS-merged.">反例猎手与 BBPD 线性模型拆解：死区极限环残差 318 fs、零输出占比 89%，线性模型预测 111 fs——频域白噪声模型在死区失效，页面与仓库都双报、从不 RSS 合并。</p>
+<span class="num">318 vs 111 fs</span></div>
+</div>
 </section>
 
 <section>
-  <h2>Links</h2>
-  <div class="links">
-    <a href="https://github.com/ai4icer/adpll-modeling">GitHub repository</a>
-    <a href="https://doi.org/10.5281/zenodo.25221871">DOI · Zenodo</a>
-    <a href="https://github.com/ai4icer/adpll-modeling/blob/main/docs/theory/README.md">Theory notes</a>
-    <a href="https://github.com/ai4icer/adpll-modeling/blob/main/paper/adpll-theory-ieee.pdf">PDF preprint</a>
-    <a href="https://github.com/ai4icer/adpll-modeling/blob/main/README.zh-CN.md">中文 README</a>
-  </div>
+<h2 data-zh="关键技术要素" data-en="Key modeling elements">关键技术要素</h2>
+<p class="sub" data-zh="每张卡一个机制、一个量化结论、一个边界。" data-en="One mechanism, one quantified result, one boundary per card.">每张卡一个机制、一个量化结论、一个边界。</p>
+<div class="grid">
+<div class="card"><h3>TDC 死区与增益塌缩</h3><p data-zh="锁定残差 σ ≲ 0.5 LSB 时 TDC 有效增益塌缩，进入 bang-bang 区；INL 以 1/12+Var(INL) 抬升带内底，形状比峰值更重要。" data-en="When locked residual σ ≲ 0.5 LSB, TDC effective gain collapses into the bang-bang regime; INL raises the in-band floor as 1/12+Var(INL) — shape matters more than peak.">锁定残差 σ ≲ 0.5 LSB 时 TDC 有效增益塌缩，进入 bang-bang 区；INL 以 1/12+Var(INL) 抬升带内底，形状比峰值更重要。</p><span class="num">σ ≲ 0.5 LSB 失效</span></div>
+<div class="card"><h3>DCO 增益非线性与调度</h3><p data-zh="KDCO 三次律使步进在 2.4–5 GHz 间变化 9×；按 (3.6 GHz/f₀)² 增益调度后三频点带宽对齐约 773 kHz。" data-en="The KDCO cubic law varies the step 9× over 2.4–5 GHz; gain scheduling ∝ (3.6 GHz/f₀)² aligns bandwidth to ≈773 kHz at all three band points.">KDCO 三次律使步进在 2.4–5 GHz 间变化 9×；按 (3.6 GHz/f₀)² 增益调度后三频点带宽对齐约 773 kHz。</p><span class="num">9× → 773 kHz 对齐</span></div>
+<div class="card"><h3>DSM 分数分频</h3><p data-zh="MASH 1-1-1 在 600 kHz 环路带宽下带内整形增益 −70.0 dB（一阶仅 −25.3 dB）；近整数 α=0.01 的一阶分数音落在带内 400 kHz，MASH 多压约 33 dB。" data-en="MASH 1-1-1 gives −70.0 dB in-band shaped-noise gain at 600 kHz loop BW (first-order: −25.3 dB); near-integer α=0.01 puts a first-order tone in-band at 400 kHz, MASH suppresses ~33 dB more.">MASH 1-1-1 在 600 kHz 环路带宽下带内整形增益 −70.0 dB（一阶仅 −25.3 dB）；近整数 α=0.01 的一阶分数音落在带内 400 kHz，MASH 多压约 33 dB。</p><span class="num">−70.0 dB @600 kHz</span></div>
+<div class="card"><h3 data-zh="分数杂散预算" data-en="Fractional spur budget">分数杂散预算</h3><p data-zh="理想 1 ps TDC 的分数锯齿杂散约 −48.9 dBc（检测器等效），由分辨率/INL 决定幅度、分数词决定位置；DTC 增益误差残差 β=0.36% 对应 −48.7 dBc，LMS 后台校准收敛分析齐全。" data-en="Ideal 1 ps TDC fractional sawtooth spur ≈ −48.9 dBc (detector-equivalent): resolution/INL set magnitude, fractional word sets position; DTC gain-error residual β=0.36% maps to −48.7 dBc, with LMS background-calibration analytics.">理想 1 ps TDC 的分数锯齿杂散约 −48.9 dBc（检测器等效），由分辨率/INL 决定幅度、分数词决定位置；DTC 增益误差残差 β=0.36% 对应 −48.7 dBc，LMS 后台校准收敛分析齐全。</p><span class="num">−48.9 dBc</span></div>
+<div class="card"><h3 data-zh="锁定与捕获" data-en="Lock and capture">锁定与捕获</h3><p data-zh="分数 TDC 回绕捕获边界 fc=600 kHz 时约 4.2 MHz（随 fc 缩放）；饱和型 TDC 总能拉入；变速箱 fc_acq ≤1.5 MHz 时蒙特卡洛锁定率约 100%。" data-en="Fractional-TDC wrap capture boundary ≈4.2 MHz at fc=600 kHz (scales with fc); saturating TDC always pulls in; gear-shift fc_acq ≤1.5 MHz gives ~100% Monte Carlo lock rate.">分数 TDC 回绕捕获边界 fc=600 kHz 时约 4.2 MHz（随 fc 缩放）；饱和型 TDC 总能拉入；变速箱 fc_acq ≤1.5 MHz 时蒙特卡洛锁定率约 100%。</p><span class="num">4.2 MHz 捕获边界</span></div>
+<div class="card"><h3 data-zh="参考噪声是第一杠杆" data-en="Reference noise is the first lever">参考噪声是第一杠杆</h3><p data-zh="LC 预设（−124 dBc/Hz @1 MHz，公开典型值校准的假设）下参考噪声是最大源：换档 premium→cheap，总抖动 134→630 fs，最优带宽 663→357 kHz。" data-en="Under the LC preset (−124 dBc/Hz @1 MHz, an assumption calibrated to public typical values) reference noise dominates: premium→cheap moves total jitter 134→630 fs and optimal BW 663→357 kHz.">LC 预设（−124 dBc/Hz @1 MHz，公开典型值校准的假设）下参考噪声是最大源：换档 premium→cheap，总抖动 134→630 fs，最优带宽 663→357 kHz。</p><span class="num">134 → 630 fs</span></div>
+</div>
 </section>
 
 <section>
-  <h2>Star <span class="g">History</span></h2>
-  <p class="star"><a href="https://star-history.com/#ai4icer/adpll-modeling&amp;Date"><img src="https://api.star-history.com/svg?repos=ai4icer/adpll-modeling&amp;type=Date" alt="Star History Chart" loading="lazy"></a></p>
+<h2 data-zh="复现指南" data-en="Reproduce it">复现指南</h2>
+<p class="sub" data-zh="纯 Python 3.8+ 标准库，零依赖。HDL 实数模型可用 Icarus Verilog 跑，Verilog-AMS 版供商业 AMS 仿真器。"
+data-en="Pure Python 3.8+ standard library, zero dependencies. The HDL real-number model runs under Icarus Verilog; a Verilog-AMS version targets commercial AMS simulators.">纯 Python 3.8+ 标准库，零依赖。HDL 实数模型可用 Icarus Verilog 跑，Verilog-AMS 版供商业 AMS 仿真器。</p>
+<pre>python3 examples/quickstart.py        # headline TDC / DCO / loop numbers
+python3 src/noise_model.py            # per-source spectra + jitter integration
+python3 src/dsm_model.py              # DSM shaping + fractional tones
+python3 -m unittest discover -s tests -v   # headline-number regression tests
+iverilog -g2012 -o /tmp/adpll_rnm.vvp hdl/adpll_rnm.sv &amp;&amp; vvp /tmp/adpll_rnm.vvp</pre>
+<p>
+<a class="btn" href="https://github.com/ai4icer/adpll-modeling">GitHub · ai4icer/adpll-modeling</a>
+<a class="btn ghost" href="https://doi.org/10.5281/zenodo.25221871">DOI 10.5281/zenodo.25221871</a>
+<a class="btn ghost" href="overview.html">项目总览 / Overview</a>
+<a class="btn ghost" href="https://ai4icer.github.io/adpll-modeling/">Project homepage</a>
+</p>
+<p class="note" data-zh="理论系列：6 篇 IEEE Transactions 风格笔记（16 图）+ 10 页双栏 PDF 预印本（未同行评审）。" data-en="Theory series: six IEEE Transactions-style notes (16 figures) + a 10-page two-column PDF preprint (not peer reviewed).">理论系列：6 篇 IEEE Transactions 风格笔记（16 图）+ 10 页双栏 PDF 预印本（未同行评审）。</p>
 </section>
-</main>
-
-<footer>
-  <span>ADPLL Lab · MIT License · model, not silicon</span>
-  <span><a href="https://doi.org/10.5281/zenodo.25221871">DOI 10.5281/zenodo.25221871</a></span>
-</footer>
+<footer data-zh="原型页（本地验收版，未发布）。所有数字为行为级模型结果，口径：抖动积分带 100 Hz–20 MHz，参考档与工作点见各处标注；功耗/面积 NR（无功耗模型、无版图）。"
+data-en="Prototype page (local review build, unpublished). All numbers are behavioral-model results; jitter band 100 Hz–20 MHz, tiers/operating points as labeled; power/area NR (no power model, no layout).">原型页（本地验收版，未发布）。所有数字为行为级模型结果，口径：抖动积分带 100 Hz–20 MHz，参考档与工作点见各处标注；功耗/面积 NR（无功耗模型、无版图）。</footer>
+</div>
 <script>
-(function(){
-var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-// count-up
-var el=document.getElementById('bignum');
-if(el){ if(reduce){el.textContent='208';}
- else{var t0=null;var step=function(ts){if(!t0)t0=ts;var p=Math.min((ts-t0)/1600,1);var e=1-Math.pow(1-p,3);el.textContent=Math.round(208*e);if(p<1)requestAnimationFrame(step);};requestAnimationFrame(step);} }
-// phase-lock canvas
-var cv=document.getElementById('lock');if(!cv)return;
-var ctx=cv.getContext('2d');
-var status=document.getElementById('lockstatus');
-var W=0,H=0,DPR=1;
-function resize(){DPR=Math.min(window.devicePixelRatio||1,2);var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);if(reduce)draw(0,0);}
-var phi0=2.3,start=performance.now(),locked=false;
-function phaseError(t){ // 2nd-order PLL step response, zeta~0.45
- var wn=2.6,z=0.45,wd=wn*Math.sqrt(1-z*z);
- return phi0*Math.exp(-z*wn*t)*(Math.cos(wd*t)+(z*wn/wd)*Math.sin(wd*t));
+// Simplified JS noise-transfer model, baseline-calibrated to repo decomposition.
+// PSD shapes (relative): ref flat+1/f knee, TDC/quant white, DCO 1/f^2+floor.
+// Transfers: low-pass for ref/TDC/quant, high-pass for DCO (1st-order equiv).
+const F0=3.6e9, FLO=100, FHI=20e6, N=600;
+const freqs=Array.from({length:N},(_,i)=>FLO*Math.pow(FHI/FLO,i/(N-1)));
+function shapes(f,fc){
+  const lp=1/(1+(f/fc)*(f/fc)), hp=1-lp;
+  return {
+    ref:(2e5/f+0.08)*lp,
+    dco:(Math.pow(1e6/f,2)+0.02)*hp,
+    tdc:lp,
+    quant:(0.3+0.7*Math.pow(f/2e7,2))*lp
+  };
 }
-function wave(y0,amp,phase,color,width,glow){
- ctx.beginPath();
- for(var x=0;x<=W;x+=2){var y=y0+amp*Math.sin((x/W)*Math.PI*6+phase);x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}
- ctx.strokeStyle=color;ctx.lineWidth=width;ctx.shadowBlur=glow;ctx.shadowColor=color;ctx.stroke();ctx.shadowBlur=0;
+function integrate(fc,scale){ // scale: per-component PSD multipliers
+  const acc={ref:0,dco:0,tdc:0,quant:0};
+  for(let i=1;i<N;i++){
+    const f0=freqs[i-1],f1=freqs[i],fm=Math.sqrt(f0*f1),df=f1-f0,s=shapes(fm,fc);
+    for(const k in acc)acc[k]+=s[k]*scale[k]*df;
+  }
+  return acc; // proportional to phase variance
 }
-function draw(t,phi){
- ctx.clearRect(0,0,W,H);
- var mid=H*0.52,amp=H*0.30;
- // grid
- ctx.strokeStyle='rgba(212,175,110,0.10)';ctx.lineWidth=1;
- for(var i=1;i<6;i++){var gx=W*i/6;ctx.beginPath();ctx.moveTo(gx,H*0.12);ctx.lineTo(gx,H*0.92);ctx.stroke();}
- ctx.strokeStyle='rgba(242,234,217,0.16)';ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(W,mid);ctx.stroke();
- // zero-crossing markers (reference)
- ctx.fillStyle='rgba(212,175,110,0.85)';
- for(var k=0;k<=6;k++){var mx=W*k/6;ctx.beginPath();ctx.arc(mx,mid,3,0,7);ctx.fill();}
- var drift=t*0.9;
- wave(mid,amp,drift,'rgba(212,175,110,0.55)',4.5,12);          // reference
- wave(mid,amp,drift+phi,'rgba(255,122,89,0.95)',2.4,14);    // DCO
- // phase-error readout bar
- var bw=Math.min(W*0.5,340),bx=(W-bw)/2,by=H*0.90;
- ctx.fillStyle='rgba(242,234,217,0.12)';ctx.fillRect(bx,by,bw,3);
- var frac=Math.max(-1,Math.min(1,phi/2.6));
- ctx.fillStyle=locked?'#57e6a9':'#ff7a59';
- ctx.fillRect(bx+bw/2,by,bw/2*frac,3);
- ctx.fillStyle='rgba(201,192,171,0.9)';ctx.font='11px ui-monospace,monospace';ctx.textAlign='center';
- ctx.fillText('phase error  '+(phi>=0?'+':'')+phi.toFixed(2)+' rad',W/2,by+22);
+// Calibrate: at fc=600k, good ref, dt=1ps, dco 0dB -> 174/78/68/50 fs
+const target={ref:173,dco:78,tdc:68,quant:50};
+const base=integrate(600e3,{ref:1,dco:1,tdc:1,quant:1});
+const cal={}; for(const k in target)cal[k]=Math.pow(target[k],2)/base[k];
+const colors={ref:'#2563eb',dco:'#0d9488',tdc:'#16A34A',quant:'#7c3aed'};
+const names={ref:'参考 ref',dco:'DCO',tdc:'TDC',quant:'量化 quant'};
+let cur=null;
+function compute(){
+  const fc=Math.pow(10,parseFloat(document.getElementById('fc').value));
+  const refS=Math.pow(parseFloat(document.getElementById('ref').value),2);
+  const dt=parseFloat(document.getElementById('dt').value);
+  const dcoDb=parseFloat(document.getElementById('dco').value);
+  const scale={ref:cal.ref*refS,dco:cal.dco*Math.pow(10,dcoDb/10),tdc:cal.tdc*dt*dt,quant:cal.quant};
+  const v=integrate(fc,scale), comp={}; let tot=0;
+  for(const k in v){comp[k]=Math.sqrt(v[k]);tot+=v[k];}
+  tot=Math.sqrt(tot); cur={fc,scale,comp,tot};
+  document.getElementById('jit').textContent=tot.toFixed(0);
+  document.getElementById('ofc').textContent=(fc/1e3).toFixed(0)+' kHz';
+  document.getElementById('odt').textContent=dt.toFixed(1)+' ps';
+  document.getElementById('odco').textContent=dcoDb+' dB（LC 预设 −124 dBc/Hz @1 MHz）';
+  document.getElementById('bars').innerHTML=Object.keys(comp).map(k=>
+    `<div class="bar"><span>${names[k]}</span><i style="width:${Math.min(100,comp[k]/2)}%;background:${colors[k]}"></i><span>${comp[k].toFixed(0)} fs</span></div>`).join('');
+  draw();
 }
-var last=0;
-function frame(ts){
- requestAnimationFrame(frame);
- if(ts-last<33)return;last=ts; // ~30 fps, deliberately restrained
- var t=(ts-start)/1000;
- var phi=phaseError(t);
- if(Math.abs(phi)<0.02&&t>1.2){phi+=(Math.random()-0.5)*0.012; // residual jitter
-   if(!locked){locked=true;status.classList.add('locked');status.childNodes[1].textContent=status.dataset.locked;}}
- draw(t,phi);
+function psdDb(f){ // total + components, dBc/Hz; phase var = 2*int L df; sigma_t=sigma_phi/(2pi f0)
+  const s=shapes(f,cur.fc), out={}; let t=0;
+  for(const k in s){const L=s[k]*cur.scale[k]*1e-30*Math.pow(2*Math.PI*F0,2)/2;out[k]=10*Math.log10(L);t+=L;}
+  out.total=10*Math.log10(t); return out;
 }
-function perturb(){
- phi0=(Math.random()<0.5?-1:1)*(1.4+Math.random()*1.4);
- start=performance.now();locked=false;
- status.classList.remove('locked');status.childNodes[1].textContent=status.dataset.acquiring;
+function draw(){
+  const c=document.getElementById('spec'),x=c.getContext('2d'),W=c.width,H=c.height;
+  x.clearRect(0,0,W,H);const L=70,R=20,T=36,B=46,pw=W-L-R,ph=H-T-B;
+  const yMin=-160,yMax=-80;
+  const X=f=>L+pw*Math.log10(f/FLO)/Math.log10(FHI/FLO), Y=v=>T+ph*(yMax-v)/(yMax-yMin);
+  x.strokeStyle='#e5e9f0';x.fillStyle='#64748b';x.font='13px sans-serif';
+  for(let d=2;d<=7;d++){const f=Math.pow(10,d);x.beginPath();x.moveTo(X(f),T);x.lineTo(X(f),T+ph);x.stroke();
+    x.fillText(d<6?(f/1e3)+'k':(f/1e6)+'M',X(f)-12,H-24);}
+  for(let v=yMin;v<=yMax;v+=20){x.beginPath();x.moveTo(L,Y(v));x.lineTo(L+pw,Y(v));x.stroke();x.fillText(v,26,Y(v)+4);}
+  x.fillText('dBc/Hz',8,16);x.fillText('offset Hz',L+pw-70,H-6);
+  const series=[['ref',colors.ref,1.4],['dco',colors.dco,1.4],['tdc',colors.tdc,1.4],['quant',colors.quant,1.4],['total','#111827',2.6]];
+  for(const [k,col,w] of series){x.strokeStyle=col;x.lineWidth=w;x.beginPath();
+    freqs.forEach((f,i)=>{const v=Math.max(yMin,Math.min(yMax,psdDb(f)[k]));i?x.lineTo(X(f),Y(v)):x.moveTo(X(f),Y(v));});x.stroke();}
+  x.lineWidth=1;let lx=L+14;
+  for(const [k,col] of series){x.fillStyle=col;x.fillRect(lx,T+8,18,4);x.fillStyle='#334155';
+    x.fillText(k==='total'?'总 total':names[k],lx+23,T+14);lx+=k==='total'?90:104;}
 }
-cv.addEventListener('pointerenter',function(){if(!reduce)perturb();});
-cv.addEventListener('pointerdown',function(){if(!reduce)perturb();});
-window.addEventListener('resize',resize);
-resize();
-if(reduce){locked=true;status.classList.add('locked');status.childNodes[1].textContent=status.dataset.locked;draw(0,0);}
-else requestAnimationFrame(frame);
-})();
+document.getElementById('spec').addEventListener('mousemove',e=>{
+  const r=e.target.getBoundingClientRect(),px=(e.clientX-r.left)*e.target.width/r.width;
+  const L=70,pw=e.target.width-90;if(px<L)return;
+  const f=FLO*Math.pow(FHI/FLO,(px-L)/pw),p=psdDb(f);
+  document.getElementById('hover').textContent=
+   `offset ${f>=1e6?(f/1e6).toFixed(2)+' MHz':f>=1e3?(f/1e3).toFixed(1)+' kHz':f.toFixed(0)+' Hz'} · total ${p.total.toFixed(1)} · ref ${p.ref.toFixed(1)} · DCO ${p.dco.toFixed(1)} · TDC ${p.tdc.toFixed(1)} · quant ${p.quant.toFixed(1)} dBc/Hz`;
+});
+['fc','ref','dt','dco'].forEach(id=>document.getElementById(id).addEventListener('input',compute));
+let lang='zh';
+document.getElementById('lang').onclick=()=>{
+  lang=lang==='zh'?'en':'zh';
+  document.querySelectorAll('[data-zh]').forEach(el=>el.textContent=el.dataset[lang]);
+  document.getElementById('lang').textContent=lang==='zh'?'EN':'中文';
+  document.documentElement.lang=lang==='zh'?'zh-CN':'en';
+};
+compute();
 </script>
 </body>
 </html>
