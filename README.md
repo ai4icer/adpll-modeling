@@ -4,6 +4,8 @@
 
 [中文版](README.zh-CN.md)
 
+**Project homepage:** https://ai4icer.github.io/adpll-modeling/ （[中文主页](https://ai4icer.github.io/adpll-modeling/zh/)）
+
 Behavioral modeling of an all-digital fractional-N PLL (ADPLL):
 **TDC + digital PI loop filter + DCO**, with the non-idealities that usually
 only exist inside proprietary EDA flows — TDC quantization/INL, DCO
