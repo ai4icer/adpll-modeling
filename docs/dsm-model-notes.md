@@ -86,3 +86,39 @@ fc = 556 kHz, 3.6 GHz) the quant component is 49.6 / 18.0 / 23.8 /
 39.5 fs for order 0/1/2/3 -- first order is optimal, total linear
 jitter 208.3 -> 203.1 fs. Linear PSD jitter, dead-zone residual, and
 spur level are reported side by side and never RSS-combined.
+
+## Background DTC calibration: holding beta under drift (LMS)
+
+The -60 dBc budget above (beta <= ~0.1%) cannot be held by a one-time
+foreground trim if beta drifts with temperature/supply, so
+`src/dtc_cal_model.py` models background LMS calibration: correlate
+the TDC residual against the digitally known fractional sawtooth
+s[n] in [-0.5, 0.5) cycles, beta_hat += mu*y[n]*s[n]/T_DCO. With
+observation noise sigma_w (ps, uncorrelated with s; near-integer
+alpha so |H_lp| ~ 1, other loop dynamics lumped into sigma_w):
+
+- convergence tau = 12/mu reference cycles (mu = 1e-3 -> 0.30 ms at
+  40 MHz; settles from beta = 1% to under the 0.1% budget in
+  ~32k cycles = 0.8 ms, Monte Carlo);
+- steady-state Var(beta_err) = mu*sigma_w^2/(2*T_DCO^2) with the TDC
+  quantization dt^2/12 included in sigma_w^2: mu = 1e-3,
+  sigma_w = 0.3 ps gives beta_rms = 0.0034% analytic / 0.0044%
+  simulated -- 25x under the 0.1% budget, i.e. the DTC spur line
+  drops from -39.8 dBc (fixed beta = 1%) to below the TDC dead-zone
+  limit-cycle floor (~-47 dBc), which then binds instead;
+- the catch is the dead zone: undithered, the residual sawtooth fits
+  inside +-dt/2 once |beta_err| < dt/T_DCO = 0.36%, the LMS gradient
+  vanishes, and calibration stalls at -48.7 dBc -- failing -60 dBc.
+  Monte Carlo dither sweep (mu = 1e-3): sigma_w = 0 / 0.05 / 0.10 /
+  0.15 / 0.20 ps -> spur -48.7 / -51.2 / -55.1 / -63.2 / -87.3 dBc,
+  so ~0.15-0.2 ps of detector noise (reference/DCO jitter plus the
+  loop limit cycle already present) is enough to linearize the
+  quantizer and break through; more dither only raises beta_rms;
+- drift tracking is free at any plausible rate: lag =
+  12*r/(mu*f_ref), so even r = 36%/h lags by 0.000003% at mu = 1e-3.
+  The binding constraint is dither, not bandwidth.
+
+Spur tones remain excluded from the PSD integral (dual reporting):
+the default operating point (208 fs, 100 Hz-20 MHz, good reference
+tier) is unchanged; calibration moves only the spur line. Model
+estimates under the stated assumptions, not silicon measurement.

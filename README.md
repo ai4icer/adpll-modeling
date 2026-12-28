@@ -83,6 +83,12 @@ keeps every assumption explicit so results can be reproduced and challenged.
   suppression, and fractional-tone prediction, including the
   near-integer-alpha spur that lands inside the loop bandwidth
   (`docs/dsm-model-notes.md`).
+- **`src/dtc_cal_model.py`** — background LMS calibration of the DTC
+  gain-error residual beta against the known fractional sawtooth:
+  convergence/variance analytics, the undithered TDC dead-zone stall
+  bound (beta = dt/T_DCO = 0.36%, -48.7 dBc), the dither level needed
+  to break through it (sigma_w ~ 0.2 ps), and drift tracking
+  (`docs/dsm-model-notes.md`).
 - **`src/transient_model.py`** — time-domain lock/transient model:
   fractional-TDC wrap vs saturating (clip) capture, gear-shift
   acquisition, settling vs pole prediction (`docs/day7-lock-transient.md`,
