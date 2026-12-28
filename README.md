@@ -225,3 +225,7 @@ unless stated. Where a simplified approximation is known to be optimistic
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=ai4icer/adpll-modeling&type=Date)](https://star-history.com/#ai4icer/adpll-modeling&Date)
