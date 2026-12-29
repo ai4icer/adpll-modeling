@@ -124,6 +124,10 @@ keeps every assumption explicit so results can be reproduced and challenged.
   open-loop and time-domain views used to interpret differently) and
   non-positive quantizer LSBs fail fast instead of returning
   plausible but wrong gains.
+- **`tests/test_dsm_model.py`** — DSM guards: non-positive/non-finite
+  `f_ref` (which silently flipped tone offsets), non-integer sequence
+  lengths and NaN/inf sequence samples fail fast instead of returning
+  plausible but wrong spur numbers.
 - **`figures/`** — selected plots from the sweep analyses.
 
 ## Headline results (model assumptions — not silicon)
