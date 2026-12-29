@@ -47,6 +47,14 @@ def _validate(alpha, order):
         raise ValueError(f"order must be one of {ORDERS}, got {order!r}")
 
 
+def _validate_f_ref(f_ref):
+    # A negative f_ref silently flips tone offsets and shaping
+    # bands; zero/NaN/inf crash deep in a division or poison every
+    # comparison.  Fail fast, naming the parameter.
+    if not math.isfinite(f_ref) or f_ref <= 0:
+        raise ValueError(f"f_ref must be positive and finite, got {f_ref!r}")
+
+
 def dsm_sequence(alpha, n, order=3):
     """Divider increments (added to integer N) for ``n`` ref cycles.
 
@@ -56,8 +64,8 @@ def dsm_sequence(alpha, n, order=3):
     Deterministic: accumulators start at zero.
     """
     _validate(alpha, order)
-    if n < 1:
-        raise ValueError(f"n must be >= 1, got {n!r}")
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError(f"n must be an integer >= 1, got {n!r}")
     seq = []
     if order == 1:
         acc = 0.0
@@ -100,6 +108,7 @@ def shaping_gain_db(order, f_hz, f_ref=F_REF):
     """
     if order not in ORDERS:
         raise ValueError(f"order must be one of {ORDERS}, got {order!r}")
+    _validate_f_ref(f_ref)
     if not 0.0 <= f_hz <= f_ref / 2:
         raise ValueError(f"f_hz must be in [0, f_ref/2], got {f_hz!r}")
     mag = abs(2.0 * math.sin(math.pi * f_hz / f_ref))
@@ -118,6 +127,7 @@ def inband_shaped_noise_db(order, f_bw_hz, f_ref=F_REF):
     """
     if order not in ORDERS:
         raise ValueError(f"order must be one of {ORDERS}, got {order!r}")
+    _validate_f_ref(f_ref)
     if not 0.0 < f_bw_hz <= f_ref / 2:
         raise ValueError(f"f_bw_hz must be in (0, f_ref/2], got {f_bw_hz!r}")
     steps = 2000  # even, for Simpson
@@ -142,6 +152,7 @@ def tone_offset_hz(alpha, f_ref=F_REF):
     """
     if not 0.0 <= alpha < 1.0:
         raise ValueError(f"alpha must be in [0, 1), got {alpha!r}")
+    _validate_f_ref(f_ref)
     return f_ref * min(alpha, 1.0 - alpha)
 
 
@@ -188,6 +199,12 @@ def peak_tone(seq, f_ref=F_REF, f_max_hz=None):
     f_ref/2, not a spur.  Sequence domain: apply the loop transfer
     before quoting an output spur.
     """
+    _validate_f_ref(f_ref)
+    if any(not math.isfinite(v) for v in seq):
+        # A NaN sample makes every FFT bin NaN, no bin ever beats
+        # the initial best, and the failure surfaces as a None
+        # arithmetic crash far from the bad input.
+        raise ValueError("seq samples must all be finite")
     if f_max_hz is None:
         f_max_hz = f_ref / 2
     if not 0.0 < f_max_hz <= f_ref / 2:
