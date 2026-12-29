@@ -78,6 +78,12 @@ keeps every assumption explicit so results can be reproduced and challenged.
 - **`src/noise_model.py`** — noise-transfer model with reference-noise
   tiers (premium/good/cheap): per-source output spectra and jitter
   integration through the real transfer functions.
+- **`src/ref_bandwidth_model.py`** — analytic bandwidth cross-check:
+  brick-wall PSD-crossing optimum vs the true optimum per reference
+  tier and DCO preset (LC crossing design costs ≤ +0.42% jitter;
+  ring optimum sits above the 2 MHz design cap in all tiers),
+  flatness (+1%) ranges and fixed-600 kHz penalties
+  (`docs/ref-bandwidth-notes.md`).
 - **`src/dsm_model.py`** — delta-sigma fractional divider model:
   first-order and MASH 1-1-1 sequences, in-band shaped-noise
   suppression, and fractional-tone prediction, including the
