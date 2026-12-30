@@ -134,6 +134,10 @@ keeps every assumption explicit so results can be reproduced and challenged.
   `f_ref` (which silently flipped tone offsets), non-integer sequence
   lengths and NaN/inf sequence samples fail fast instead of returning
   plausible but wrong spur numbers.
+- **`tests/test_dsm_spur_model.py`** — Day 6 spur/DTC-budget guards:
+  alpha outside [0, 1), negative beta, non-positive harmonics, NaN spur
+  targets, fractional/negative DSM order and empty residual runs fail
+  fast instead of aliasing to a different operating point.
 - **`figures/`** — selected plots from the sweep analyses.
 
 ## Headline results (model assumptions — not silicon)

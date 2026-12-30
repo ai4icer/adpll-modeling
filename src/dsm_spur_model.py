@@ -46,6 +46,31 @@ T_DCO_PS = 1e12 / F0          # 277.78 ps
 FC_GOOD = 556e3               # Day-5 optimum, good reference tier
 
 
+# ------------------------------------------------------------- input guards
+def _check_alpha(alpha):
+    # alpha is the fractional part of the divider ratio: [0, 1).  Outside
+    # it min(alpha, 1-alpha) goes negative and the tone offset flips sign
+    # (or, in the time-domain model, silently aliases to another alpha).
+    if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) \
+            or not math.isfinite(alpha) or not 0.0 <= alpha < 1.0:
+        raise ValueError("alpha must be finite and in [0, 1), got %r" % (alpha,))
+    return float(alpha)
+
+
+def _check_nonneg(name, value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value) or value < 0:
+        raise ValueError("%s must be finite and >= 0, got %r" % (name, value))
+    return float(value)
+
+
+def _check_positive(name, value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value) or value <= 0:
+        raise ValueError("%s must be finite and > 0, got %r" % (name, value))
+    return float(value)
+
+
 # ------------------------------------------------- (b) DCO quant shaping
 def shaped_quant_jitter(order, cfg=None, f_lo=100.0, n_grid=6000):
     """Linear jitter with DCO-quant PSD shaped by |1-z^-1|^{2*order}.
@@ -53,6 +78,10 @@ def shaped_quant_jitter(order, cfg=None, f_lo=100.0, n_grid=6000):
     order=0 reproduces Day 5 exactly (validation anchor).  Returns the
     full component dict with quant_fs / total_fs replaced.
     """
+    if isinstance(order, bool) or not isinstance(order, int) or order < 0:
+        # A negative order inverts the shaping (quant noise amplified at
+        # low offsets); a fractional order is not a DSM that exists.
+        raise ValueError("order must be an integer >= 0, got %r" % (order,))
     cfg = cfg or NoiseConfig(fc=FC_GOOD)
     base = linear_jitter(cfg, f_lo=f_lo, n_grid=n_grid, bands=False)
     if order == 0:
@@ -82,6 +111,9 @@ def shaped_quant_jitter(order, cfg=None, f_lo=100.0, n_grid=6000):
 # ------------------------------------------------- (a) fractional spur
 def hlp_mag(f_hz, fc=FC_GOOD, delay=1, zero_ratio=4.0, f0=F0):
     """|H_lp(f)| of the Day-4/5 loop at the design point."""
+    _check_positive("f_hz", f_hz)
+    _check_positive("fc", fc)
+    _check_positive("f0", f0)
     g = plant_gain_ps(step_at(f0), f0)
     kp, ki = design_pi(fc, g, zero_ratio)
     loop = open_loop(f_hz, kp, ki, g, delay)
@@ -97,6 +129,15 @@ def spur_dbc(alpha, beta, fc=FC_GOOD, f0=F0, harmonics=(1,)):
     For large beta use the time-domain FFT (simulate_residual).
     Returns list of (offset_hz, dbc) per harmonic.
     """
+    alpha = _check_alpha(alpha)
+    beta = _check_nonneg("beta", beta)
+    _check_positive("fc", fc)
+    _check_positive("f0", f0)
+    harmonics = tuple(harmonics)
+    for h in harmonics:
+        if isinstance(h, bool) or not isinstance(h, int) or h < 1:
+            raise ValueError(
+                "harmonics must be positive integers, got %r" % (h,))
     a = min(alpha, 1.0 - alpha)
     if a == 0.0 or beta == 0.0:
         return [(0.0, -300.0)]
@@ -114,6 +155,16 @@ def spur_dbc(alpha, beta, fc=FC_GOOD, f0=F0, harmonics=(1,)):
 
 def beta_for_spur(target_dbc, alpha, fc=FC_GOOD, f0=F0):
     """DTC gain accuracy needed for an in-band spur target (fundamental)."""
+    alpha = _check_alpha(alpha)
+    _check_positive("fc", fc)
+    _check_positive("f0", f0)
+    if isinstance(target_dbc, bool) \
+            or not isinstance(target_dbc, (int, float)) \
+            or not math.isfinite(target_dbc) or target_dbc > 0:
+        # A NaN target silently returned a NaN beta budget; a positive
+        # dBc "spur" is not a sideband level this budget can mean.
+        raise ValueError(
+            "target_dbc must be finite and <= 0, got %r" % (target_dbc,))
     a = min(alpha, 1.0 - alpha)
     h = hlp_mag(a * F_REF, fc, f0=f0) if a else 1.0
     # phi_p = 2*beta*|H_lp|  (since 2*pi*f0*T_DCO/pi = 2)
@@ -157,6 +208,18 @@ def simulate_residual(alpha=0.001, beta=0.01, fc=FC_GOOD, dt_ps=1.0,
     Returns tail rms/pp, TDC zero fraction, and FFT peak spur of the
     residual phase (dBc, Hann window, coherent-gain corrected).
     """
+    alpha = _check_alpha(alpha)
+    beta = _check_nonneg("beta", beta)
+    _check_positive("fc", fc)
+    _check_positive("dt_ps", dt_ps)
+    _check_nonneg("dither_ps", dither_ps)
+    _check_nonneg("ref_sigma_ps", ref_sigma_ps)
+    _check_nonneg("dco_sigma_ps", dco_sigma_ps)
+    if dco_dsm_order not in (0, 1) or isinstance(dco_dsm_order, bool):
+        raise ValueError(
+            "dco_dsm_order must be 0 or 1, got %r" % (dco_dsm_order,))
+    if isinstance(n, bool) or not isinstance(n, int) or n < 2:
+        raise ValueError("n must be an integer >= 2, got %r" % (n,))
     if np is None:
         raise ImportError("simulate_residual needs numpy")
     g = plant_gain_ps(step_at(F0), F0)
