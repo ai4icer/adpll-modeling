@@ -138,6 +138,11 @@ keeps every assumption explicit so results can be reproduced and challenged.
   alpha outside [0, 1), negative beta, non-positive harmonics, NaN spur
   targets, fractional/negative DSM order and empty residual runs fail
   fast instead of aliasing to a different operating point.
+- **`tests/test_dtc_cal_model.py`** — DTC LMS-calibration guards:
+  non-positive/NaN step size, negative observation noise or TDC step
+  (which square away in the variance formulas), non-positive beta_rms
+  targets and too-short Monte Carlo runs fail fast instead of
+  returning plausible but wrong convergence numbers.
 - **`figures/`** — selected plots from the sweep analyses.
 
 ## Headline results (model assumptions — not silicon)

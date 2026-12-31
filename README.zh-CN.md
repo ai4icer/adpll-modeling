@@ -33,7 +33,12 @@
 - **`src/sweep_tdc.py` / `src/sweep_dco.py`** — 蒙特卡洛扫描/网格扫描（仅使用 Python 标准库，采用确定性随机种子，流式输出 JSONL）。参考运行结果包含 24,075 行 TDC 数据和 408,292 行 DCO 数据。
 - **`hdl/adpll_rnm.sv`** — 完整环路的 SystemVerilog 实数模型（可在 Icarus Verilog / Verilator 下运行）；**`hdl/adpll_rnm_noisy.sv`** 在此基础上加入逐周期 DCO/参考时钟抖动；**`hdl/adpll_va.va`** 为适用于商业 AMS 仿真器的 Verilog-AMS 等效模型。
 - **`docs/`** — 模型说明文档，包含研究结果、验证过程及注意事项（`tdc-model-notes.md`、`dco-model-notes.md`、`loop-model-notes.md`）。
-- **`tests/test_models.py`** — 离线回归测试，用于核验本文及 `docs/` 中引用的关键数值。
+- **`src/noise_model.py`** — 噪声传递模型，含 premium/good/cheap 三档参考噪声：各噪声源输出谱与经实际传递函数积分的抖动。
+- **`src/dsm_model.py` / `src/dsm_spur_model.py` / `src/dtc_cal_model.py`** — Delta-sigma 小数分频、分数杂散预算与 DTC 增益后台 LMS 校准（含 TDC 死区停滞界）。
+- **`src/transient_model.py`** — 时域锁定/瞬态模型：分数 TDC 回绕与饱和捕获、变速获取。
+- **`src/ref_bandwidth_model.py`** — 参考档×DCO 预设下的最优环路带宽解析交叉验证。
+- **`src/adpll_app.py`** — Streamlit 交互面板（17 参数、5 标签页），计算层可独立导入并有测试覆盖；仅本地使用，无公开演示。
+- **`tests/`** — 离线回归测试（88 项），核验本文及 `docs/` 中引用的关键数值，并对各模型做越界输入 fail-fast 守卫。
 - **`figures/`** — 参数扫描分析的精选图表。
 
 ## 主要结果（基于模型假设，非芯片实测）
@@ -41,7 +46,8 @@
 - 理想 1 ps TDC 的带内相位噪声底仿真值为 **−119.73 dBc/Hz**，理论值为 −119.72 dBc/Hz（输出频率 3.6 GHz，参考频率 40 MHz）。INL 使噪声底按 `1/12 + Var(INL)` 的规律升高，其曲线形状比峰值影响更大。
 - 当锁定状态下的残余误差 σ ≲ 0.5 LSB 时，TDC 有效增益会急剧下降（死区/‌bang-bang 工作区）。此时频域白噪声模型失效，项目提供了适用于该工作区的时域量化器。
 - 对于理想 1 ps TDC，小数分频锯齿波杂散约为 **−48.9 dBc**（折算至鉴相器端），其幅度由分辨率/INL 决定，频率位置由小数分频控制字决定。
-- LC DCO 预设（−124 dBc/Hz @1 MHz，基于公开典型值校准的模型假设）下，砖墙滤波器近似得到的最优带宽 ≈ 771 kHz，计入未经噪声整形的频率量化噪声后，总抖动 ≈ 78 fs。采用实际传递函数积分得到的总抖动 ≈ 111 fs（TDC/DCO/量化噪声贡献分别 ≈ 81/63/42 fs）。砖墙滤波器近似结果仅作为设计先验值，不能作为最终规格。
+- LC DCO 预设（−124 dBc/Hz @1 MHz，基于公开典型值校准的模型假设）下，经实际传递函数积分 100 Hz–20 MHz：**参考噪声是最大源**。总抖动 premium 参考档 134 fs（最优带宽 663 kHz）、**good 参考档 208 fs（556 kHz；参考/DCO/TDC/量化 ≈ 174/78/68/50 fs）**、cheap 参考档 630 fs（357 kHz）。无参考噪声的 111 fs 与砖墙近似 78 fs 仅为对比案例，不是设计规格。报抖动必带积分带与参考档。
+- 集成（Day 9）：默认工作点 **208 fs**（100 Hz–20 MHz、good 参考、LC DCO、1 ps TDC、fc=600 kHz），距 10,980 点网格最优仅 1.1%；最好建模点 **112 fs**（100 Hz–20 MHz、premium 参考、0.5 ps TDC、fc≈956 kHz）。锁定蒙特卡洛 99.87%（72,000 次），建立时间 1.03 µs。均为行为级模型结果，非流片实测。
 - KDCO 三次方律使 DCO 步长在 2.4–5 GHz 范围内变化达 9 倍；环路增益调度（以时间误差为单位时 ∝ (3.6 GHz/f₀)²）使带宽保持一致（当前设计中，三个频段采样点的带宽均 ≈ 773 kHz）。
 
 ![相位噪声贡献](figures/adpll_pn_contributions.png)
@@ -73,11 +79,10 @@ iverilog -g2012 -o /tmp/adpll_rnm.vvp hdl/adpll_rnm.sv && vvp /tmp/adpll_rnm.vvp
 - [x] DCO 模型：相位噪声谱、KDCO 非线性、量化噪声
 - [x] 数字环路滤波器：z 域设计、稳定性、增益调度
 - [x] 噪声传递：各噪声源的传递函数及抖动积分
-      （输出频谱图尚待补充）
-- [ ] DSM 与小数分频杂散：噪声整形、杂散预测
-- [ ] 锁定过程/瞬态时域仿真
-- [ ] 交互式可视化（参数面板、频谱图/锁定过程图/杂散图）
-- [ ] 对照已发表的 ADPLL 基准数据进行集成验证
+- [x] DSM 与小数分频杂散：噪声整形、杂散预测、DTC 后台校准
+- [x] 锁定过程/瞬态时域仿真
+- [x] 交互式可视化（参数面板、频谱图/锁定过程图/杂散图）
+- [x] 对照已发表的 ADPLL 基准数据进行集成验证
 
 ## 模型假设与局限性说明
 

@@ -9,6 +9,7 @@ no dither it stalls at dt/T_DCO = 0.36% (-48.7 dBc).  All values are
 behavioral-model estimates under the assumptions in
 src/dtc_cal_model.py, not silicon measurement.
 """
+import math
 import os
 import sys
 import unittest
@@ -62,6 +63,48 @@ class TestMonteCarlo(unittest.TestCase):
         r = simulate_cal(mu=1e-2, sigma_ps=0.3, n=400_000)
         ratio = r["beta_err_rms_tail"] / beta_rms_analytic(1e-2, 0.3)
         self.assertTrue(0.5 < ratio < 2.0, ratio)
+
+
+class TestGuards(unittest.TestCase):
+    """Out-of-domain inputs fail fast instead of squaring away
+    (negative sigma/dt) or returning NaN/plausible-but-wrong values."""
+
+    def test_mu_must_be_positive_finite(self):
+        for bad in (0.0, -1e-3, math.nan, math.inf):
+            with self.assertRaises(ValueError):
+                tau_cycles(bad)
+            with self.assertRaises(ValueError):
+                beta_rms_analytic(bad, 0.3)
+            with self.assertRaises(ValueError):
+                drift_lag(1e-5, bad)
+
+    def test_sigma_and_dt_domains(self):
+        with self.assertRaises(ValueError):
+            beta_rms_analytic(1e-3, -0.3)      # would square away
+        with self.assertRaises(ValueError):
+            beta_rms_analytic(1e-3, 0.3, dt_ps=0.0)
+        with self.assertRaises(ValueError):
+            beta_rms_analytic(1e-3, 0.3, t_dco_ps=-277.8)
+        with self.assertRaises(ValueError):
+            stall_beta(dt_ps=-1.0)
+        with self.assertRaises(ValueError):
+            mu_for_beta_rms(-1e-4, 0.3)        # would square away
+        with self.assertRaises(ValueError):
+            mu_for_beta_rms(1e-4, math.nan)
+
+    def test_drift_lag_domains(self):
+        with self.assertRaises(ValueError):
+            drift_lag(math.inf, 1e-3)
+        with self.assertRaises(ValueError):
+            drift_lag(1e-5, 1e-3, f_ref=0.0)
+
+    def test_simulate_domains(self):
+        for kw in ({"mu": 0.0}, {"mu": math.nan}, {"sigma_ps": -0.1},
+                   {"dt_ps": 0.0}, {"beta0": math.inf},
+                   {"drift_per_s": math.nan}, {"n": 3999},
+                   {"n": 4000.5}, {"alpha": 0.0}, {"alpha": 1.0}):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                simulate_cal(**kw)
 
 
 if __name__ == "__main__":

@@ -60,11 +60,31 @@ DT_PS = 1.0                    # TDC resolution (Day-2/5 default)
 BETA_SPUR_BUDGET = 1e-3        # 0.1% -> -60 dBc in-band (Day 6)
 
 
+
+# ------------------------------------------------------------ validation
+def _finite(name, x):
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite")
+    return x
+
+
+def _positive(name, x):
+    _finite(name, x)
+    if x <= 0:
+        raise ValueError(f"{name} must be positive")
+    return x
+
+
+def _nonnegative(name, x):
+    _finite(name, x)
+    if x < 0:
+        raise ValueError(f"{name} must be non-negative")
+    return x
+
 # ------------------------------------------------------------ analytic
 def tau_cycles(mu):
     """LMS convergence time constant in reference cycles (12/mu)."""
-    if mu <= 0:
-        raise ValueError("mu must be positive")
+    _positive("mu", mu)
     return 12.0 / mu
 
 
@@ -75,12 +95,20 @@ def beta_rms_analytic(mu, sigma_w_ps, dt_ps=DT_PS, t_dco_ps=T_DCO_PS):
     TDC quantization variance dt^2/12 is added.  Invalid in the
     undithered dead-zone stall regime (see stall_beta / simulation).
     """
+    _positive("mu", mu)
+    _nonnegative("sigma_w_ps", sigma_w_ps)
+    _positive("dt_ps", dt_ps)
+    _positive("t_dco_ps", t_dco_ps)
     var_w = sigma_w_ps ** 2 + dt_ps ** 2 / 12.0
     return math.sqrt(mu * var_w / (2.0 * t_dco_ps ** 2))
 
 
 def mu_for_beta_rms(beta_rms, sigma_w_ps, dt_ps=DT_PS, t_dco_ps=T_DCO_PS):
     """Step size that meets a steady-state beta_rms target."""
+    _positive("beta_rms", beta_rms)
+    _nonnegative("sigma_w_ps", sigma_w_ps)
+    _positive("dt_ps", dt_ps)
+    _positive("t_dco_ps", t_dco_ps)
     var_w = sigma_w_ps ** 2 + dt_ps ** 2 / 12.0
     return 2.0 * t_dco_ps ** 2 * beta_rms ** 2 / var_w
 
@@ -91,11 +119,16 @@ def stall_beta(dt_ps=DT_PS, t_dco_ps=T_DCO_PS):
     Below this the whole residual sawtooth fits inside the TDC dead
     zone, y[n] = 0 identically, and the LMS gradient is exactly zero.
     """
+    _positive("dt_ps", dt_ps)
+    _positive("t_dco_ps", t_dco_ps)
     return dt_ps / t_dco_ps
 
 
 def drift_lag(rate_per_s, mu, f_ref=F_REF):
     """Steady-state beta lag under linear drift rate r [/s]."""
+    _finite("rate_per_s", rate_per_s)
+    _positive("mu", mu)
+    _positive("f_ref", f_ref)
     return 12.0 * rate_per_s / (mu * f_ref)
 
 
@@ -121,6 +154,15 @@ def simulate_cal(alpha=0.001, beta0=0.01, mu=1e-3, sigma_ps=0.3,
         raise ImportError("simulate_cal needs numpy")
     if not 0.0 < alpha < 1.0:
         raise ValueError("alpha must be in (0, 1)")
+    _finite("beta0", beta0)
+    _positive("mu", mu)
+    _nonnegative("sigma_ps", sigma_ps)
+    _positive("dt_ps", dt_ps)
+    _finite("drift_per_s", drift_per_s)
+    if n is not None and (not isinstance(n, int) or isinstance(n, bool)
+                          or n < 4000):
+        raise ValueError("n must be an integer >= 4000 "
+                         "(two 2000-cycle settle blocks)")
     if n is None:  # tail must start well past convergence
         n = max(400_000, int(30 * tau_cycles(mu)))
     rng = np.random.default_rng(seed)
