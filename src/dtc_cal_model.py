@@ -132,6 +132,103 @@ def drift_lag(rate_per_s, mu, f_ref=F_REF):
     return 12.0 * rate_per_s / (mu * f_ref)
 
 
+def critical_dither_ps(dt_ps=DT_PS, min_ratio=0.2):
+    """Approximate Gaussian observation sigma [ps] to break the TDC dead zone.
+
+    When sigma_w / dt_ps drops below ~0.2, Gaussian noise rarely pushes small
+    residuals across +/- dt/2, causing undithered stall near dt/T_DCO.
+    """
+    _positive("dt_ps", dt_ps)
+    _positive("min_ratio", min_ratio)
+    return min_ratio * dt_ps
+
+
+def max_drift_rate_per_s(mu, beta_budget=BETA_SPUR_BUDGET, sigma_w_ps=0.3,
+                         dt_ps=DT_PS, t_dco_ps=T_DCO_PS, f_ref=F_REF):
+    """Maximum trackable fractional gain drift rate [1/s] within beta_budget.
+
+    Splits beta_budget^2 = beta_rms(mu, sigma_w)^2 + drift_lag(r_max, mu)^2.
+    Returns feasible=False and r_max=0.0 if LMS estimation noise alone exceeds
+    beta_budget.
+    """
+    _positive("mu", mu)
+    _positive("beta_budget", beta_budget)
+    _nonnegative("sigma_w_ps", sigma_w_ps)
+    _positive("dt_ps", dt_ps)
+    _positive("t_dco_ps", t_dco_ps)
+    _positive("f_ref", f_ref)
+    b_rms = beta_rms_analytic(mu, sigma_w_ps, dt_ps=dt_ps, t_dco_ps=t_dco_ps)
+    rem_sq = beta_budget ** 2 - b_rms ** 2
+    if rem_sq <= 0.0:
+        return {
+            "beta_rms": b_rms,
+            "drift_budget": 0.0,
+            "max_drift_per_s": 0.0,
+            "max_drift_pct_per_h": 0.0,
+            "feasible": False,
+        }
+    rem = math.sqrt(rem_sq)
+    r_max = rem * mu * f_ref / 12.0
+    return {
+        "beta_rms": b_rms,
+        "drift_budget": rem,
+        "max_drift_per_s": r_max,
+        "max_drift_pct_per_h": r_max * 3600.0 * 100.0,
+        "feasible": True,
+    }
+
+
+def calibration_design_summary(alpha=0.001, mu=1e-3, sigma_w_ps=0.3,
+                               dt_ps=DT_PS, t_dco_ps=T_DCO_PS, f_ref=F_REF,
+                               fc=556e3, f0=F0, beta_budget=BETA_SPUR_BUDGET,
+                               drift_per_s=0.0):
+    """Analytic operating-point summary for background DTC LMS calibration.
+
+    Combines convergence time constant, dead-zone stall floor, steady-state
+    LMS estimation noise, linear drift lag, and fractional spur margin.
+    Behavioral-model estimate (not silicon).
+    """
+    if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) \
+            or not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
+        raise ValueError("alpha must be finite and in (0, 1)")
+    _positive("mu", mu)
+    _nonnegative("sigma_w_ps", sigma_w_ps)
+    _positive("dt_ps", dt_ps)
+    _positive("t_dco_ps", t_dco_ps)
+    _positive("f_ref", f_ref)
+    _positive("fc", fc)
+    _positive("f0", f0)
+    _positive("beta_budget", beta_budget)
+    _finite("drift_per_s", drift_per_s)
+    tau = tau_cycles(mu)
+    b_stall = stall_beta(dt_ps=dt_ps, t_dco_ps=t_dco_ps)
+    b_rms = beta_rms_analytic(mu, sigma_w_ps, dt_ps=dt_ps, t_dco_ps=t_dco_ps)
+    b_lag = abs(drift_lag(drift_per_s, mu, f_ref=f_ref))
+    dither_ratio = sigma_w_ps / dt_ps
+    breakthrough = dither_ratio >= 0.2
+    # In the undithered stall regime the error hangs near stall_beta instead of
+    # decaying to beta_rms_analytic; report the conservative effective RMS floor.
+    b_eff = math.hypot(b_rms, b_lag) if breakthrough else max(b_stall, math.hypot(b_rms, b_lag))
+    drift_info = max_drift_rate_per_s(
+        mu, beta_budget=beta_budget, sigma_w_ps=sigma_w_ps,
+        dt_ps=dt_ps, t_dco_ps=t_dco_ps, f_ref=f_ref,
+    )
+    return {
+        "tau_cycles": tau,
+        "tau_ms": tau / f_ref * 1e3,
+        "stall_beta": b_stall,
+        "stall_spur_dbc": spur_from_beta_rms(alpha, b_stall, fc=fc),
+        "beta_rms": b_rms,
+        "drift_lag": b_lag,
+        "effective_beta_rms": b_eff,
+        "residual_spur_dbc": spur_from_beta_rms(alpha, b_eff, fc=fc),
+        "dither_ratio": dither_ratio,
+        "breakthrough_likely": breakthrough,
+        "meets_spur_budget": b_eff <= beta_budget,
+        "max_drift_per_s": drift_info["max_drift_per_s"],
+    }
+
+
 def spur_from_beta_rms(alpha, beta_rms, fc=FC_GOOD):
     """Fractional spur (dBc) for a fluctuating residual, Day-6 formula."""
     return spur_dbc(alpha, beta_rms, fc=fc)[0][1]

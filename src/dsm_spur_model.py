@@ -153,6 +153,96 @@ def spur_dbc(alpha, beta, fc=FC_GOOD, f0=F0, harmonics=(1,)):
     return out
 
 
+def fold_tone_hz(tone_hz, f_ref=F_REF):
+    """Fold a tone offset into the first Nyquist zone [0, f_ref / 2]."""
+    _check_nonneg("tone_hz", tone_hz)
+    _check_positive("f_ref", f_ref)
+    rem = float(tone_hz) % f_ref
+    return rem if rem <= 0.5 * f_ref else f_ref - rem
+
+
+def _bessel_j1_approx(phi_p):
+    """Small-to-moderate argument J_1(phi_p) via power series (exact < 1e-9 for phi <= 1)."""
+    half = 0.5 * phi_p
+    sq = half * half
+    term = half
+    acc = term
+    for m in range(1, 8):
+        term *= -sq / (m * (m + 1))
+        acc += term
+    return acc
+
+
+def spur_margin_report(alpha, beta, fc=FC_GOOD, f0=F0, f_ref=F_REF,
+                       harmonics=(1, 2, 3), target_dbc=-60.0):
+    """Discrete-time folded fractional spur summary and small-angle validity check.
+
+    Unlike spur_dbc (which breaks past f_ref/2 and uses phi_p/2 directly),
+    folds every harmonic cleanly into [0, f_ref/2], checks J_1(phi_p)
+    saturation vs small-angle linearity, and reports beta margin vs target_dbc.
+    Behavioral-model estimate (not silicon).
+    """
+    alpha = _check_alpha(alpha)
+    beta = _check_nonneg("beta", beta)
+    _check_positive("fc", fc)
+    _check_positive("f0", f0)
+    _check_positive("f_ref", f_ref)
+    if isinstance(target_dbc, bool) \
+            or not isinstance(target_dbc, (int, float)) \
+            or not math.isfinite(target_dbc) or target_dbc > 0:
+        raise ValueError(
+            "target_dbc must be finite and <= 0, got %r" % (target_dbc,))
+    harmonics = tuple(harmonics)
+    if not harmonics:
+        raise ValueError("harmonics must not be empty")
+    for h in harmonics:
+        if isinstance(h, bool) or not isinstance(h, int) or h < 1:
+            raise ValueError(
+                "harmonics must be positive integers, got %r" % (h,))
+
+    a = min(alpha, 1.0 - alpha)
+    beta_req = beta_for_spur(target_dbc, alpha, fc=fc, f0=f0) if a > 0.0 else math.inf
+    if a == 0.0 or beta == 0.0:
+        return {
+            "alpha": alpha, "beta": beta,
+            "peak_spur_dbc": -300.0, "peak_bessel_dbc": -300.0,
+            "peak_harmonic": harmonics[0], "peak_offset_hz": 0.0,
+            "beta_budget_for_target": beta_req,
+            "margin_db": target_dbc - (-300.0),
+            "small_angle_valid": True, "max_phi_p": 0.0, "tones": [],
+        }
+
+    t_dco = 1.0 / f0
+    tones = []
+    max_phi = 0.0
+    for h in harmonics:
+        f_alias = fold_tone_hz(h * a * f_ref, f_ref=f_ref)
+        f_eval = max(f_alias, 1.0)
+        a1 = beta * t_dco / (math.pi * h)
+        phi_p = 2.0 * math.pi * f0 * a1 * hlp_mag(f_eval, fc, f0=f0)
+        max_phi = max(max_phi, phi_p)
+        dbc_lin = 20.0 * math.log10(phi_p / 2.0) if phi_p > 0 else -300.0
+        j1_val = abs(_bessel_j1_approx(phi_p)) if phi_p <= 1.0 else abs(phi_p / 2.0)
+        dbc_bes = 20.0 * math.log10(j1_val) if j1_val > 1e-15 else -300.0
+        tones.append({
+            "harmonic": h, "folded_offset_hz": f_alias,
+            "phi_p_rad": phi_p, "dbc_linear": dbc_lin, "dbc_bessel": dbc_bes,
+        })
+    peak = max(tones, key=lambda t: t["dbc_linear"])
+    return {
+        "alpha": alpha, "beta": beta,
+        "peak_spur_dbc": peak["dbc_linear"],
+        "peak_bessel_dbc": peak["dbc_bessel"],
+        "peak_harmonic": peak["harmonic"],
+        "peak_offset_hz": peak["folded_offset_hz"],
+        "beta_budget_for_target": beta_req,
+        "margin_db": target_dbc - peak["dbc_linear"],
+        "small_angle_valid": max_phi <= 0.2,
+        "max_phi_p": max_phi,
+        "tones": tones,
+    }
+
+
 def beta_for_spur(target_dbc, alpha, fc=FC_GOOD, f0=F0):
     """DTC gain accuracy needed for an in-band spur target (fundamental)."""
     alpha = _check_alpha(alpha)

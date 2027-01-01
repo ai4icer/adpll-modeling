@@ -238,6 +238,39 @@ def bandwidth_table(refs=("premium", "good", "cheap"),
             for dco in dcos for ref in refs]
 
 
+def band_comparison_table(ref="good", dco="lc", fc_cap=FC_CAP_HZ,
+                          bands=(("100 Hz-20 MHz", 100.0, 20e6),
+                                 ("1 kHz-20 MHz", 1e3, 20e6),
+                                 ("12 kHz-20 MHz", 12e3, 20e6)),
+                          **cfg_kw) -> list:
+    """Compare optimal fc and jitter across phase-noise integration bands.
+
+    Keeps integration limits explicit so designs optimized on narrow bands
+    (e.g. 12 kHz-20 MHz) are never compared directly against 100 Hz-20 MHz.
+    """
+    if not math.isfinite(fc_cap) or fc_cap <= 10e3:
+        raise ValueError("fc_cap must exceed 10 kHz and be finite")
+    cfg = NoiseConfig(ref=ref, dco=dco, **cfg_kw)
+    rows = []
+    for label, f_lo, f_hi in bands:
+        _check_band(f_lo, f_hi)
+        if f_hi > cfg.f_ref / 2.0:
+            raise ValueError(f"band {label!r} exceeds f_ref/2={cfg.f_ref/2.0}")
+        fc_opt, j_opt = optimal_fc(cfg, fc_lo=10e3, fc_hi=fc_cap,
+                                   f_lo=f_lo, f_hi=f_hi)
+        rows.append({
+            "band": label,
+            "f_lo_hz": f_lo,
+            "f_hi_hz": f_hi,
+            "fc_opt_hz": fc_opt,
+            "jitter_opt_fs": j_opt["total_fs"],
+            "ref_fs": j_opt["ref_fs"],
+            "tdc_fs": j_opt["tdc_fs"],
+            "dco_fs": j_opt["dco_fs"],
+        })
+    return rows
+
+
 if __name__ == "__main__":
     print("Reference tier x DCO preset: PSD crossing vs true optimum")
     print("model values, jitter 100 Hz-20 MHz, f0=3.6 GHz, dt=1 ps, "

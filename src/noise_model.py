@@ -315,7 +315,8 @@ def jitter(cfg: NoiseConfig, f_lo: float = 100.0, f_hi: float = None,
 
 
 def optimal_fc(cfg: NoiseConfig, fc_lo: float = 10e3,
-               fc_hi: float = 2e6, n_grid: int = 900) -> tuple:
+               fc_hi: float = 2e6, n_grid: int = 900,
+               f_lo: float = 100.0, f_hi: float = None) -> tuple:
     """Golden-section optimum of total jitter over design fc."""
     from dataclasses import replace
     if not (math.isfinite(fc_lo) and math.isfinite(fc_hi)) \
@@ -324,6 +325,7 @@ def optimal_fc(cfg: NoiseConfig, fc_lo: float = 10e3,
 
     def total(logfc):
         return jitter(replace(cfg, fc=10.0 ** logfc),
+                      f_lo=f_lo, f_hi=f_hi,
                       n_grid=n_grid, bands=False)["total_fs"]
 
     a, b = math.log10(fc_lo), math.log10(fc_hi)
@@ -340,7 +342,8 @@ def optimal_fc(cfg: NoiseConfig, fc_lo: float = 10e3,
             d = a + gr * (b - a)
             fd_ = total(d)
     fc_opt = 10.0 ** ((a + b) / 2.0)
-    return fc_opt, jitter(replace(cfg, fc=fc_opt), n_grid=4000)
+    return fc_opt, jitter(replace(cfg, fc=fc_opt), f_lo=f_lo, f_hi=f_hi,
+                          n_grid=4000)
 
 
 if __name__ == "__main__":
