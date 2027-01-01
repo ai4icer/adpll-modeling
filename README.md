@@ -138,6 +138,12 @@ keeps every assumption explicit so results can be reproduced and challenged.
   alpha outside [0, 1), negative beta, non-positive harmonics, NaN spur
   targets, fractional/negative DSM order and empty residual runs fail
   fast instead of aliasing to a different operating point.
+- **`tests/test_ref_bandwidth_model.py`** — bandwidth cross-check
+  guards: `fc_cap`/`fc_fixed` at or above Nyquist fail fast naming
+  the parameter (instead of a bare `fc` error deep inside the jitter
+  integral), and empty/string/duplicate tier or DCO selections are
+  rejected instead of silently returning no rows or iterating a
+  string character by character.
 - **`tests/test_dtc_cal_model.py`** — DTC LMS-calibration guards:
   non-positive/NaN step size, negative observation noise or TDC step
   (which square away in the variance formulas), non-positive beta_rms

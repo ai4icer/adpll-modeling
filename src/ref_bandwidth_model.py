@@ -188,10 +188,17 @@ def bandwidth_row(cfg: NoiseConfig, fc_cap: float = FC_CAP_HZ,
     min(crossing, fc_cap) so every jitter in the row is a
     realizable design point.
     """
-    if not math.isfinite(fc_cap) or fc_cap <= 0:
-        raise ValueError("fc_cap must be positive and finite")
-    if not math.isfinite(fc_fixed) or fc_fixed <= 0:
-        raise ValueError("fc_fixed must be positive and finite")
+    # Validate against Nyquist up front, naming the parameter: a cap
+    # or fixed point at/above f_ref/2 otherwise surfaces only deep
+    # inside jitter()/optimal_fc() as an fc error that does not say
+    # which argument was wrong, after the crossing scan has run.
+    for name, val in (("fc_cap", fc_cap), ("fc_fixed", fc_fixed)):
+        if isinstance(val, bool) or not isinstance(val, (int, float)) \
+                or not math.isfinite(val) or val <= 0:
+            raise ValueError(f"{name} must be positive and finite")
+        if val >= cfg.f_ref / 2.0:
+            raise ValueError(
+                f"{name} must be < f_ref/2 (Nyquist), got {val}")
     fc_lo = 10e3
     if fc_cap <= fc_lo:
         raise ValueError("fc_cap must exceed the 10 kHz search floor")
@@ -234,6 +241,15 @@ def bandwidth_row(cfg: NoiseConfig, fc_cap: float = FC_CAP_HZ,
 def bandwidth_table(refs=("premium", "good", "cheap"),
                     dcos=("lc", "ring"), **cfg_kw) -> list:
     """Rows for each reference tier x DCO preset (default design)."""
+    # A bare string would iterate character by character (refs="good"
+    # used to fail as unknown preset 'g'), an empty selection silently
+    # returned no rows, and duplicates silently recomputed rows.
+    for name, vals in (("refs", refs), ("dcos", dcos)):
+        if isinstance(vals, str) or not vals:
+            raise ValueError(f"{name} must be a non-empty sequence "
+                             "of preset names")
+        if len(set(vals)) != len(vals):
+            raise ValueError(f"{name} contains duplicates: {vals!r}")
     return [bandwidth_row(NoiseConfig(ref=ref, dco=dco, **cfg_kw))
             for dco in dcos for ref in refs]
 

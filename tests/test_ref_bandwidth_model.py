@@ -15,8 +15,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "src"))
 
 from noise_model import NoiseConfig, jitter, source_psd
-from ref_bandwidth_model import (bandwidth_row, brickwall_jitter_fs,
-                                 psd_crossing_hz)
+from ref_bandwidth_model import (bandwidth_row, bandwidth_table,
+                                 brickwall_jitter_fs, psd_crossing_hz)
 
 
 class TestCrossing(unittest.TestCase):
@@ -124,6 +124,26 @@ class TestBandwidthRow(unittest.TestCase):
         for kw in ({"fc_cap": 0}, {"fc_cap": 5e3}, {"fc_fixed": -1}):
             with self.assertRaises(ValueError):
                 bandwidth_row(cfg, **kw)
+
+    def test_row_guards_name_nyquist_parameter(self):
+        # At/above f_ref/2 the error must name fc_cap/fc_fixed, not
+        # surface deep inside jitter() as a bare fc complaint.
+        cfg = NoiseConfig()          # f_ref = 40 MHz
+        for kw, name in (({"fc_cap": 20e6}, "fc_cap"),
+                         ({"fc_cap": 100e6}, "fc_cap"),
+                         ({"fc_fixed": 30e6}, "fc_fixed"),
+                         ({"fc_cap": True}, "fc_cap"),
+                         ({"fc_fixed": "600k"}, "fc_fixed")):
+            with self.assertRaises(ValueError) as cm:
+                bandwidth_row(cfg, **kw)
+            self.assertIn(name, str(cm.exception))
+
+    def test_table_selection_guards(self):
+        for kw in ({"refs": ()}, {"dcos": ()}, {"refs": "good"},
+                   {"dcos": "lc"}, {"refs": ("good", "good")},
+                   {"dcos": ("lc", "lc")}):
+            with self.assertRaises(ValueError):
+                bandwidth_table(**kw)
 
 
 if __name__ == "__main__":
